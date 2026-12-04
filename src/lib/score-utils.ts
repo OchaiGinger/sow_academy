@@ -1,10 +1,10 @@
 export function calculateGrade(total: number): { grade: string; remark: string } {
   if (total >= 90) return { grade: "A", remark: "Excellent" };
-  if (total >= 80) return { grade: "B", remark: "Very Good" };
-  if (total >= 70) return { grade: "C", remark: "Credit" };
-  if (total >= 60) return { grade: "D", remark: "Pass" };
-  if (total >= 50) return { grade: "E", remark: "Poor" };
-  return { grade: "F9", remark: "Fail" };
+  if (total >= 70) return { grade: "B", remark: "Very Good" };
+  if (total >= 60) return { grade: "C", remark: "Credit" };
+  if (total >= 50) return { grade: "D", remark: "Pass" };
+  if (total >= 40) return { grade: "E", remark: "Poor" };
+  return { grade: "F", remark: "Fail" };
 }
 
 export function calculateTotal(scores: {
