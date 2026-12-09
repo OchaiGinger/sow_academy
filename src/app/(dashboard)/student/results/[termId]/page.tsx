@@ -70,11 +70,16 @@ export default async function StudentResultCardPage({
   });
   if (!student) redirect("/student");
 
+  const classPassword = await db.termCardPassword.findUnique({
+    where: { termId_classId: { termId, classId: student.classId } },
+    select: { password: true },
+  });
   const cookieStore = await cookies();
-  if (!verifyResultAccessToken(
+  if (!classPassword || !verifyResultAccessToken(
     cookieStore.get(`result_verified_${termId}`)?.value,
     student.id,
     termId,
+    classPassword.password,
   )) {
     redirect("/student/results");
   }

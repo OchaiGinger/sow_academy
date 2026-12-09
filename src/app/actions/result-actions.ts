@@ -77,7 +77,7 @@ export async function verifyResultCode(
     }
 
     // Signed authorization is specific to this student and term.
-    const token = createResultAccessToken(student.id, termId);
+    const token = createResultAccessToken(student.id, termId, classPassword.password);
     const cookieStore = await cookies();
     cookieStore.set(`result_verified_${termId}`, token, {
       httpOnly: true,

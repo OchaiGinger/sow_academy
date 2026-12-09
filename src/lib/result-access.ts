@@ -34,9 +34,16 @@ function sign(payload: string) {
   return createHmac("sha256", getCookieSecret()).update(payload).digest("hex");
 }
 
-export function createResultAccessToken(studentId: string, termId: string) {
+export function createResultAccessToken(
+  studentId: string,
+  termId: string,
+  currentPassword: string,
+) {
   const expiresAt = Math.floor(Date.now() / 1000) + RESULT_ACCESS_COOKIE_TTL_SECONDS;
-  const payload = Buffer.from(`${studentId}:${termId}:${expiresAt}`).toString("base64url");
+  const passwordVersion = createHmac("sha256", getCookieSecret())
+    .update(currentPassword)
+    .digest("hex");
+  const payload = Buffer.from(`${studentId}:${termId}:${expiresAt}:${passwordVersion}`).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
 
@@ -44,6 +51,7 @@ export function verifyResultAccessToken(
   token: string | undefined,
   studentId: string,
   termId: string,
+  currentPassword: string,
 ) {
   if (!token) return false;
 
@@ -63,10 +71,14 @@ export function verifyResultAccessToken(
 
   try {
     const decoded = Buffer.from(payload, "base64url").toString("utf8");
-    const [tokenStudentId, tokenTermId, expiresAt, extraField] = decoded.split(":");
+    const [tokenStudentId, tokenTermId, expiresAt, passwordVersion, extraField] = decoded.split(":");
+    const currentPasswordVersion = createHmac("sha256", getCookieSecret())
+      .update(currentPassword)
+      .digest("hex");
     return tokenStudentId === studentId &&
       tokenTermId === termId &&
       !extraField &&
+      passwordVersion === currentPasswordVersion &&
       Number(expiresAt) > Math.floor(Date.now() / 1000);
   } catch {
     return false;

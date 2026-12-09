@@ -44,7 +44,7 @@ export async function createStudent(rawInput: unknown) {
       });
 
       // Create student profile for existing user
-      const student = await db.student.create({
+      await db.student.create({
         data: {
           userId: existing.id,
           admissionNo,
