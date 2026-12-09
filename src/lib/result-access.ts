@@ -5,8 +5,8 @@ export function generateStudentResultCode(
   termId: string,
   studentSerial: string,
 ): string {
-  return createHmac("sha256", basePassword.trim().toUpperCase())
-    .update(`${termId}:${studentSerial}`)
+  return createHmac("sha256", getCookieSecret())
+    .update(`${termId}:${studentSerial}:${basePassword.trim().toUpperCase()}`)
     .digest("hex")
     .slice(0, 16)
     .toUpperCase();
