@@ -8,7 +8,7 @@ export function generateStudentResultCode(
   return createHmac("sha256", basePassword.trim().toUpperCase())
     .update(`${termId}:${studentSerial}`)
     .digest("hex")
-    .slice(0, 12)
+    .slice(0, 16)
     .toUpperCase();
 }
 

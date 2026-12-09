@@ -100,7 +100,7 @@ export function ResultUnlockButton({ termId, classId }: Props) {
             {/* Body */}
             <div className="px-5 py-6 space-y-5">
               <p className="text-xs text-slate-400 leading-relaxed">
-                Enter the personal 12-character result code shown on your student dashboard.
+                Enter the personal 16-character result code shown on your student dashboard.
               </p>
 
               <input
@@ -113,7 +113,7 @@ export function ResultUnlockButton({ termId, classId }: Props) {
                 }}
                 onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
                 placeholder="ENTER CODE"
-                maxLength={12}
+                maxLength={16}
                 autoComplete="off"
                 spellCheck={false}
                 className="w-full p-3 bg-bg-input border border-border-default text-center font-mono font-bold tracking-[0.3em] uppercase text-sm rounded-sm focus:ring-1 focus:ring-amber-500/60 outline-none text-text-primary placeholder:text-slate-600 transition"
