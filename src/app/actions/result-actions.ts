@@ -3,6 +3,7 @@
 import { db } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { cookies, headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import {
   createResultAccessToken,
   generateStudentResultCode,

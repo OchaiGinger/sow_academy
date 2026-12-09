@@ -12,7 +12,10 @@ export async function setClassPassword(
   password: string,
 ) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || !["ADMIN", "SUPER_ADMIN"].includes(session.user.role)) {
+  if (
+    !session ||
+    (session.user.role !== "ADMIN" && session.user.role !== "SUPER_ADMIN")
+  ) {
     throw new Error("Unauthorized");
   }
 
