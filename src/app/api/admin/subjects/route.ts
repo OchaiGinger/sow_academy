@@ -3,6 +3,7 @@ import { db } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { createStudentResultSerial } from "@/lib/result-access";
+import { generateStudentAdmissionNo } from "@/lib/student-serial";
 
 export async function POST(req: NextRequest) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -14,7 +15,6 @@ export async function POST(req: NextRequest) {
   const {
     name,
     email,
-    admissionNo,
     classId,
     dateOfBirth,
     gender,
@@ -24,6 +24,8 @@ export async function POST(req: NextRequest) {
   } = body;
 
   try {
+    const admissionNo = await generateStudentAdmissionNo();
+
     // Create the user account first, then the student profile
     const student = await db.$transaction(async (tx) => {
       const user = await tx.user.create({

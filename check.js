@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
-require('dotenv').config();
+ǰ/* eslint-disable @typescript-eslint/no-require-imports */
+reqire('dotenv').config();
 const { Client } = require('pg');
 
 const client = new Client({ connectionString: process.env.DATABASE_URL });

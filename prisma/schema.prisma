@@ -231,11 +231,16 @@ model Student {
   address       String?
   photo         String?
 
-  scores      Score[]
+  scores           Score[]
   electiveSubjects StudentClassSubject[]
-  assessments Assessment[]
-  payments    Payment[]
-  termResults TermResult[]
+  assessments      Assessment[]
+  payments         Payment[]
+  termResults      TermResult[]
+}
+
+model StudentSerialSequence {
+  id        String @id @default("student")
+  nextValue Int    @default(1)
 }
 
 model StudentClassSubject {

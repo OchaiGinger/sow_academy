@@ -59,6 +59,10 @@ export default async function AdminCardPasswordsPage() {
       <h1 className="text-2xl font-bold mb-4">
         Exam Passwords - {activeTerm?.name} Term
       </h1>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Each student enters their permanent serial number followed immediately
+        by this class password to unlock their result.
+      </p>
       <div className="border rounded-lg">
         <table className="w-full text-left">
           <thead className="bg-muted">

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { createStudentResultSerial } from "@/lib/result-access";
+import { generateStudentAdmissionNo } from "@/lib/student-serial";
 
 export async function createStudent(rawInput: unknown) {
   const result = studentSchema.safeParse(rawInput);
@@ -33,9 +34,7 @@ export async function createStudent(rawInput: unknown) {
 
     // If user exists but has no student profile (orphan), create the student profile
     if (existing && !existing.studentProfile) {
-      const count = await db.student.count();
-      const year = new Date().getFullYear().toString().slice(-2);
-      const admissionNo = `SOWA/ST/${year}/${(count + 1).toString().padStart(3, "0")}`;
+      const admissionNo = await generateStudentAdmissionNo();
 
       // Update user role and phone if needed
       await db.user.update({
@@ -69,17 +68,7 @@ export async function createStudent(rawInput: unknown) {
     }
 
     // Normal flow: create new user and student profile
-    const year = new Date().getFullYear().toString().slice(-2);
-    const last = await db.student.findFirst({
-      orderBy: { admissionNo: "desc" },
-      select: { admissionNo: true },
-    });
-    let seq = Number(last?.admissionNo?.split("/").pop() ?? "0") + 1;
-    let admissionNo = `SOWA/ST/${year}/${seq.toString().padStart(3, "0")}`;
-    while (await db.student.findUnique({ where: { admissionNo } })) {
-      seq++;
-      admissionNo = `SOWA/ST/${year}/${seq.toString().padStart(3, "0")}`;
-    }
+    const admissionNo = await generateStudentAdmissionNo();
 
     const user = await auth.api.signUpEmail({
       headers: await headers(),
