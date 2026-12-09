@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { createStudentResultSerial } from "@/lib/result-access";
 
 export async function POST(req: NextRequest) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest) {
         data: {
           userId: user.id,
           admissionNo,
+          resultSerial: createStudentResultSerial(),
           classId,
           dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
           gender: gender || null,

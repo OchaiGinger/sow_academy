@@ -5,6 +5,7 @@ import { studentSchema } from "@/lib/zodSchemas";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { createStudentResultSerial } from "@/lib/result-access";
 
 export async function createStudent(rawInput: unknown) {
   const result = studentSchema.safeParse(rawInput);
@@ -47,6 +48,7 @@ export async function createStudent(rawInput: unknown) {
         data: {
           userId: existing.id,
           admissionNo,
+          resultSerial: createStudentResultSerial(),
           classId,
           dateOfBirth,
           gender,
@@ -99,6 +101,7 @@ export async function createStudent(rawInput: unknown) {
         data: {
           userId: user.user.id,
           admissionNo,
+          resultSerial: createStudentResultSerial(),
           classId,
           dateOfBirth,
           gender,

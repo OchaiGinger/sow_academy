@@ -100,8 +100,7 @@ export function ResultUnlockButton({ termId, classId }: Props) {
             {/* Body */}
             <div className="px-5 py-6 space-y-5">
               <p className="text-xs text-slate-400 leading-relaxed">
-                Enter the 6-digit clearance code provided by your Form Master to
-                unlock this result card.
+                Enter the personal 12-character result code shown on your student dashboard.
               </p>
 
               <input

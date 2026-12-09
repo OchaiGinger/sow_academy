@@ -3,9 +3,22 @@
 import { db } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { cookies, headers } from "next/headers";
-import { revalidatePath } from "next/cache";
+import {
+  createResultAccessToken,
+  generateStudentResultCode,
+  resultCodesMatch,
+} from "@/lib/result-access";
 
 export async function getStudentReportData(studentId: string) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session || session.user.role !== "STUDENT") return null;
+
+  const ownStudent = await db.student.findUnique({
+    where: { userId: session.user.id },
+    select: { id: true },
+  });
+  if (!ownStudent || ownStudent.id !== studentId) return null;
+
   const currentTerm = await db.term.findFirst({ where: { isCurrent: true } });
   if (!currentTerm) return null;
 
@@ -32,27 +45,44 @@ export async function verifyResultCode(
   enteredCode: string,
 ) {
   try {
-    // 1. Verify code against the database
-    const validCode = await db.termCardPassword.findFirst({
-      where: {
-        termId,
-        classId,
-        password: enteredCode,
-      },
-    });
-
-    if (!validCode) {
-      return { success: false, error: "Invalid or incorrect clearance code." };
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session || session.user.role !== "STUDENT") {
+      return { success: false, error: "Please sign in as the student." };
     }
 
-    // 2. Set the verification cookie
-    // We use path: "/" so the cookie is visible to /student/result/[id]
+    const student = await db.student.findUnique({
+      where: { userId: session.user.id },
+      select: { id: true, classId: true, resultSerial: true },
+    });
+    if (!student || student.classId !== classId) {
+      return { success: false, error: "Invalid result access details." };
+    }
+
+    const classPassword = await db.termCardPassword.findUnique({
+      where: { termId_classId: { termId, classId: student.classId } },
+      select: { password: true },
+    });
+    if (!classPassword) {
+      return { success: false, error: "This result has not been released." };
+    }
+
+    const expectedCode = generateStudentResultCode(
+      classPassword.password,
+      termId,
+      student.resultSerial,
+    );
+    if (!resultCodesMatch(expectedCode, enteredCode)) {
+      return { success: false, error: "Invalid student result code." };
+    }
+
+    // Signed authorization is specific to this student and term.
+    const token = createResultAccessToken(student.id, termId);
     const cookieStore = await cookies();
-    cookieStore.set(`result_verified_${termId}`, "true", {
+    cookieStore.set(`result_verified_${termId}`, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: 60 * 60, // Valid for 1 hour
+      maxAge: 60 * 60,
       sameSite: "lax",
     });
 

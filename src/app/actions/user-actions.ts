@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
+import { createStudentResultSerial } from "@/lib/result-access";
 
 const convertToStudentSchema = z.object({
   userId: z.string().min(1),
@@ -63,6 +64,7 @@ export async function convertUserToStudent(rawInput: unknown) {
         data: {
           userId,
           admissionNo,
+          resultSerial: createStudentResultSerial(),
           classId,
           dateOfBirth,
           gender,

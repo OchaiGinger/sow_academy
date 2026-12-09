@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Unlock, Lock, FileText } from "lucide-react";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { generateStudentResultCode } from "@/lib/result-access";
 
 export default async function StudentDashboard() {
   const session = await auth.api.getSession({
@@ -43,6 +45,13 @@ export default async function StudentDashboard() {
   });
 
   const isReleased = !!activeTerm?.cardPassword.length;
+  const personalResultCode = isReleased && activeTerm
+    ? generateStudentResultCode(
+        activeTerm.cardPassword[0].password,
+        activeTerm.id,
+        student.resultSerial,
+      )
+    : null;
 
   return (
     <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 px-4 md:px-0">
@@ -95,6 +104,37 @@ export default async function StudentDashboard() {
 
       {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
+        <div className="bg-bg-surface border border-border-subtle rounded-sm p-5 md:p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xs md:text-sm font-bold uppercase tracking-wider">My Result Access Card</h2>
+            <Badge className="font-mono text-[10px]">{activeTerm?.name ?? "NO ACTIVE TERM"}</Badge>
+          </div>
+          <div className="rounded border border-border-default bg-bg-elevated p-4 space-y-3">
+            <div className="flex justify-between gap-4 text-xs">
+              <span className="text-text-secondary">Student serial</span>
+              <strong className="font-mono tracking-wider">{student.resultSerial}</strong>
+            </div>
+            <div className="flex justify-between gap-4 text-xs">
+              <span className="text-text-secondary">Admission number</span>
+              <strong className="font-mono">{student.admissionNo}</strong>
+            </div>
+            <div className="border-t border-border-default pt-3">
+              <p className="text-[10px] uppercase tracking-wider text-text-secondary">Term result code</p>
+              <p className="font-mono text-xl font-black tracking-[0.2em] mt-1">
+                {personalResultCode ?? "NOT RELEASED"}
+              </p>
+            </div>
+          </div>
+          <p className="text-[11px] text-text-secondary mt-3">
+            Your result code is unique to you and this term. Do not share it with other students.
+          </p>
+          {personalResultCode && (
+            <Link href="/student/results" className="inline-flex mt-4 text-xs font-bold text-primary underline underline-offset-4">
+              Open my results
+            </Link>
+          )}
+        </div>
+
         {/* Result Access Control Card */}
         <div className="bg-bg-surface border border-border-subtle rounded-sm p-5 md:p-6 shadow-sm">
           <div className="flex items-center justify-between mb-6">

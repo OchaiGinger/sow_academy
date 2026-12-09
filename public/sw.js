@@ -1,4 +1,4 @@
-const CACHE_NAME = "sowa-academy-shell-v1";
+const CACHE_NAME = "sowa-academy-shell-v2";
 const SHELL_ASSETS = ["/offline.html", "/app-icon", "/logo.svg"];
 
 self.addEventListener("install", (event) => {
@@ -27,9 +27,16 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(async () =>
-        (await caches.match("/offline.html")) || Response.error(),
-      ),
+      fetch(request)
+        .catch(async () => {
+          if (self.navigator.onLine !== false) {
+            return new Response("The page could not be reached. Please try again.", {
+              status: 503,
+              headers: { "Content-Type": "text/plain; charset=utf-8" },
+            });
+          }
+          return (await caches.match("/offline.html")) || Response.error();
+        }),
     );
     return;
   }

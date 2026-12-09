@@ -9,6 +9,7 @@ import { SignatureArea } from "@/components/report-card/signature-area";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { PrintButton } from "../../_components/print-button";
+import { verifyResultAccessToken } from "@/lib/result-access";
 
 // ─── Grade helpers ────────────────────────────────────────────────────────────
 
@@ -62,18 +63,21 @@ export default async function StudentResultCardPage({
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
 
-  // 2. Gate check using the unwrapped termId
-  const cookieStore = await cookies();
-  if (!cookieStore.get(`result_verified_${termId}`)) {
-    redirect("/student");
-  }
-
   // ── Fetch student ──────────────────────────────────────────────────────────
   const student = await db.student.findUnique({
     where: { userId: session.user.id },
     include: { class: true, user: { select: { name: true, image: true } } },
   });
   if (!student) redirect("/student");
+
+  const cookieStore = await cookies();
+  if (!verifyResultAccessToken(
+    cookieStore.get(`result_verified_${termId}`)?.value,
+    student.id,
+    termId,
+  )) {
+    redirect("/student/results");
+  }
 
   // ── Parallel fetches using unwrapped termId ────────────────────────────────
   const [term, scores, eligibleClassSubjects, assessment, termResult, school, formMaster, classSize] =

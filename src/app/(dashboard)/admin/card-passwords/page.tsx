@@ -1,5 +1,7 @@
 import { db } from "@/lib/prisma";
 import { PasswordRow } from "./_components/password-row";
+import { ResultAccessCards } from "./_components/result-access-cards";
+import { generateStudentResultCode } from "@/lib/result-access";
 
 type ClassWithPassword = {
   id: string;
@@ -26,6 +28,31 @@ export default async function AdminCardPasswordsPage() {
       },
     },
   });
+
+  const students = await db.student.findMany({
+    where: { class: { termCardPasswords: { some: { termId: activeTerm.id } } } },
+    include: {
+      user: { select: { name: true } },
+      class: { select: { name: true } },
+    },
+    orderBy: { admissionNo: "asc" },
+  });
+  const resultCards = await Promise.all(students.map(async (student) => {
+    const classPassword = await db.termCardPassword.findUnique({
+      where: { termId_classId: { termId: activeTerm.id, classId: student.classId } },
+      select: { password: true },
+    });
+    return {
+      id: student.id,
+      name: student.user.name,
+      admissionNo: student.admissionNo,
+      serial: student.resultSerial,
+      className: student.class.name,
+      code: classPassword
+        ? generateStudentResultCode(classPassword.password, activeTerm.id, student.resultSerial)
+        : "",
+    };
+  }));
 
   return (
     <div className="p-6">
@@ -54,6 +81,7 @@ export default async function AdminCardPasswordsPage() {
           </tbody>
         </table>
       </div>
+      <ResultAccessCards termLabel={`${activeTerm.name} Term`} students={resultCards} />
     </div>
   );
 }

@@ -221,6 +221,7 @@ model Student {
   userId        String    @unique
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   admissionNo   String    @unique
+  resultSerial  String    @unique
   classId       String
   class         Class     @relation(fields: [classId], references: [id])
   dateOfBirth   DateTime?

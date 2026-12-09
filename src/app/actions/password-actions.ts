@@ -3,12 +3,21 @@
 import { db } from "@/lib/prisma";
 
 import { revalidatePath } from "next/cache";
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
 
 export async function setClassPassword(
   termId: string,
   classId: string,
   password: string,
 ) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session || !["ADMIN", "SUPER_ADMIN"].includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+
+  if (!password.trim()) throw new Error("Enter a result password.");
+
   await db.termCardPassword.upsert({
     where: {
       termId_classId: { termId, classId },
@@ -16,5 +25,7 @@ export async function setClassPassword(
     update: { password },
     create: { termId, classId, password },
   });
-  revalidatePath("/admin/passwords");
+  revalidatePath("/admin/card-passwords");
+  revalidatePath("/student");
+  revalidatePath("/student/results");
 }
