@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { NextSSRPlugin } from "@uploadthing/react/next-ssr-plugin";
 import { extractRouterConfig } from "uploadthing/server";
 import { ourFileRouter } from "@/lib/uploadthing";
-import { PwaRegister } from "@/components/pwa/pwa-register";
+import { PwaUnregister } from "@/components/pwa/pwa-unregister";
 
 export const metadata: Metadata = {
   title: 'SOWA Academy | School Management',
@@ -47,7 +47,7 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased bg-background text-foreground">
         <NextSSRPlugin routerConfig={extractRouterConfig(ourFileRouter)} />
-        <PwaRegister />
+        <PwaUnregister />
         {children}
         <Toaster />
       </body>

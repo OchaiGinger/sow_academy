@@ -2,7 +2,14 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { db } from "@/lib/prisma";
 
+const baseURL = process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL;
+
+if (!baseURL) {
+  throw new Error("BETTER_AUTH_URL or NEXT_PUBLIC_APP_URL must be set.");
+}
+
 export const auth = betterAuth({
+  baseURL,
   database: prismaAdapter(db, {
     provider: "postgresql",
   }),
@@ -35,7 +42,9 @@ export const auth = betterAuth({
     },
   },
 
-  trustedOrigins: [process.env.NEXT_PUBLIC_APP_URL!],
+  trustedOrigins: [baseURL, process.env.NEXT_PUBLIC_APP_URL].filter(
+    (origin): origin is string => Boolean(origin),
+  ),
 });
 
 export type Session = typeof auth.$Infer.Session;
