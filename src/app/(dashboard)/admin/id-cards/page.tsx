@@ -1,19 +1,23 @@
-import { db } from "@/lib/prisma";
 import { IdCardsClient } from "./_components/id-cards-client";
+import {
+  getCachedIdCardStudentCount,
+  getCachedIdCardStudentPage,
+  getCachedSchoolBranding,
+  ID_CARD_STUDENT_PAGE_SIZE,
+} from "@/lib/cached-queries";
 
 export default async function AdminIdCardsPage() {
-  const [students, school] = await Promise.all([
-    db.student.findMany({
-      include: {
-        user: { select: { name: true, email: true, phone: true } },
-        class: { select: { name: true, level: true, arm: true } },
-      },
-      orderBy: { admissionNo: "asc" },
-    }),
-    db.school.findFirst({
-      select: { name: true, email: true, logoUrl: true },
-    }),
+  const [studentCount, school] = await Promise.all([
+    getCachedIdCardStudentCount(),
+    getCachedSchoolBranding(),
   ]);
+  const studentPages = await Promise.all(
+    Array.from(
+      { length: Math.ceil(studentCount / ID_CARD_STUDENT_PAGE_SIZE) },
+      (_, page) => getCachedIdCardStudentPage(page),
+    ),
+  );
+  const students = studentPages.flat();
 
   return (
     <div className="p-6 space-y-6">

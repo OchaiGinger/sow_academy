@@ -1,7 +1,8 @@
 "use server";
 
 import { db } from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 export type School = {
   id: string;
@@ -61,6 +62,9 @@ export async function updateSchool(id: string, data: {
     });
     revalidatePath("/super-admin");
     revalidatePath("/admin/settings");
+    revalidatePath("/admin/id-cards");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.schoolBranding);
     return { success: true, school };
   } catch {
     return { success: false, error: "Failed to update school." };
@@ -71,6 +75,8 @@ export async function deleteSchool(id: string) {
   try {
     await db.school.delete({ where: { id } });
     revalidatePath("/super-admin");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.schoolBranding);
     return { success: true };
   } catch {
     return { success: false, error: "Failed to delete school." };

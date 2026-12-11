@@ -8,7 +8,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Printer } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -21,6 +20,96 @@ import {
   saveStudentReport,
   principalStampSingle,
 } from "@/app/actions/form-master-actions";
+
+const commentOptions = {
+  affective: {
+    Excellent: [
+      "Shows a positive attitude toward learning and relates well with peers.",
+      "Consistently respectful, responsible, and enthusiastic in class activities.",
+      "Demonstrates strong self-discipline and leadership qualities.",
+    ],
+    Good: [
+      "Maintains a good attitude to schoolwork and cooperates well with others.",
+      "Generally responsible and shows respect for school rules.",
+      "Participates actively but can be more confident.",
+    ],
+    "Fair / Needs Improvement": [
+      "Shows interest in learning but needs to improve consistency and focus.",
+      "Sometimes cooperative; should work on attitude and self-control.",
+      "Needs encouragement to participate more actively in class.",
+    ],
+  },
+  psychomotor: {
+    Excellent: [
+      "Demonstrates excellent coordination and practical skills.",
+      "Handwriting is neat, legible, and well-organized.",
+      "Performs physical activities with confidence and precision.",
+    ],
+    Good: [
+      "Shows good control and coordination in practical tasks.",
+      "Handwriting is clear, with minor areas for improvement.",
+      "Participates actively in physical activities.",
+    ],
+    "Fair / Needs Improvement": [
+      "Developing psychomotor skills; needs more practice.",
+      "Handwriting requires improvement in neatness and spacing.",
+      "Should participate more actively in physical and practical activities.",
+    ],
+  },
+  combined: {
+    "Short combined comment": [
+      "Displays a positive attitude to learning and shows good practical skills.",
+      "Well-behaved and cooperative, with improving coordination and handwriting.",
+      "Needs to work on attitude and practical skill development.",
+    ],
+  },
+} as const;
+
+type CommentSelections = {
+  affective: string;
+  psychomotor: string;
+  combined: string;
+};
+
+const emptyCommentSelections: CommentSelections = {
+  affective: "",
+  psychomotor: "",
+  combined: "",
+};
+
+function getCommentOptions(
+  domain: keyof typeof commentOptions,
+): Record<string, readonly string[]> {
+  return commentOptions[domain];
+}
+
+function parseCommentSelections(remark: string): CommentSelections {
+  const selections = { ...emptyCommentSelections };
+  const comments = remark.split("\n").map((comment) => comment.trim()).filter(Boolean);
+
+  for (const comment of comments) {
+    let matched = false;
+    for (const domain of Object.keys(commentOptions) as (keyof typeof commentOptions)[]) {
+      for (const options of Object.values(getCommentOptions(domain))) {
+        if (options.includes(comment)) {
+          selections[domain] = comment;
+          matched = true;
+          break;
+        }
+      }
+      if (matched) break;
+    }
+    if (!matched) return { ...emptyCommentSelections };
+  }
+
+  return selections;
+}
+
+function buildRemark(selections: CommentSelections) {
+  return [selections.affective, selections.psychomotor, selections.combined]
+    .filter(Boolean)
+    .join("\n");
+}
 
 interface ReportCardModalProps {
   student: ReportStudent | null;
@@ -46,6 +135,9 @@ export function ReportCardModal({
   const [loading, setLoading] = useState(false);
   const [isApproved, setIsApproved] = useState(false);
   const [isStamped, setIsStamped] = useState(false);
+  const [commentSelections, setCommentSelections] = useState<CommentSelections>(
+    emptyCommentSelections,
+  );
   const isPrincipal = userRole === "PRINCIPAL";
   const router = useRouter();
   const printRef = useRef<HTMLDivElement>(null);
@@ -74,8 +166,21 @@ export function ReportCardModal({
         attendance: /^\d{1,3}\s*\/\s*\d{1,3}$/.test(student.attendance || "") ? student.attendance || "" : "",
         fmRemark: student.fmRemark || "",
       });
+      setCommentSelections(parseCommentSelections(student.fmRemark || ""));
     }
   }, [student, isOpen]);
+
+  const updateCommentSelections = (selections: CommentSelections) => {
+    setCommentSelections(selections);
+    setFormData((previous) => ({
+      ...previous,
+      fmRemark: buildRemark(selections),
+    }));
+  };
+
+  const hasUnmatchedSavedRemark =
+    Boolean(formData.fmRemark) &&
+    !Object.values(commentSelections).some(Boolean);
 
   const scoredNames = new Set(
     student?.subjects.map((s) => s.name.trim().toLowerCase()) ?? [],
@@ -131,6 +236,13 @@ export function ReportCardModal({
             size: A4 portrait;
             margin: 5mm;
           }
+          .print-report-sheet {
+            width: 100% !important;
+            min-height: 287mm !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+          }
           * {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -140,51 +252,61 @@ export function ReportCardModal({
             margin: 0;
             padding: 0;
             background: white !important;
-            font-size: 10px;
+            font-size: 12px;
           }
           /* ── Header ── */
           .print-header-wrap {
-            padding: 3mm 5mm 2mm !important;
+            padding: 5mm 8mm 4mm !important;
+          }
+          .print-header-wrap h1 {
+            font-size: 16pt !important;
+          }
+          .print-header-wrap p,
+          .print-header-wrap span {
+            font-size: 8pt !important;
+            line-height: 1.2 !important;
           }
           .print-logo {
-            width: 44px !important;
-            height: 44px !important;
+            width: 60px !important;
+            height: 60px !important;
           }
           .print-badge {
-            width: 52px !important;
-            height: 52px !important;
+            width: 68px !important;
+            height: 68px !important;
           }
           /* ── Table ── */
           table {
             width: 100% !important;
             border-collapse: collapse !important;
             table-layout: fixed !important;
-            font-size: 6.5pt !important;
+            font-size: 8pt !important;
             line-height: 1 !important;
           }
           thead tr th {
-            padding: 1.5px 2px !important;
-            font-size: 6pt !important;
-            line-height: 1 !important;
+            padding: 3px 2px !important;
+            font-size: 7.5pt !important;
+            line-height: 1.15 !important;
           }
           tbody tr td {
-            padding: 1.5px 2px !important;
-            font-size: 6.5pt !important;
-            line-height: 1 !important;
+            padding: 3px 2px !important;
+            font-size: 8pt !important;
+            line-height: 1.15 !important;
           }
           /* ── Section gaps ── */
-          .print-section-gap { margin-top: 4px !important; }
-          .print-grid-gap    { gap: 5px !important; margin-top: 4px !important; }
+          .print-section-gap { margin-top: 10px !important; }
+          .print-grid-gap    { gap: 10px !important; margin-top: 10px !important; }
           /* ── Cards ── */
-          .print-card          { padding: 3px 5px !important; border-radius: 3px !important; }
-          .print-card h4       { font-size: 6pt !important; margin-bottom: 1px !important; }
+          .print-card          { padding: 8px 10px !important; border-radius: 4px !important; }
+          .print-card h4       { font-size: 8pt !important; margin-bottom: 4px !important; }
           .print-card p,
           .print-card span,
-          .print-card li       { font-size: 6.5pt !important; line-height: 1.2 !important; }
+          .print-card li       { font-size: 8pt !important; line-height: 1.3 !important; }
           /* ── Signatures ── */
-          .print-sig           { margin-top: 4px !important; padding-top: 2px !important; font-size: 6pt !important; gap: 5px !important; }
+          .print-sig           { margin-top: 10px !important; padding-top: 6px !important; font-size: 8pt !important; gap: 12px !important; }
+          .print-sig p         { font-size: 8pt !important; }
           /* ── Footer ── */
-          .print-footer        { margin-top: 2px !important; padding-top: 2px !important; font-size: 6pt !important; }
+          .print-footer        { margin-top: 8px !important; padding-top: 6px !important; font-size: 8pt !important; }
+          .print-footer span   { font-size: 8pt !important; }
           /* hide screen-only elements */
           .no-print, .print\\:hidden { display: none !important; }
         `;
@@ -210,7 +332,7 @@ export function ReportCardModal({
               {isApproved && !isStamped && <span className="w-fit rounded-full border-2 border-black px-3 py-1 text-xs font-black">Editing will require re-approval</span>}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               {([
                 ["punctuality", "Punctuality"],
                 ["neatness", "Neatness"],
@@ -241,19 +363,53 @@ export function ReportCardModal({
                   className="h-11 border-2 border-black bg-white font-semibold text-black placeholder:text-gray-600 focus-visible:ring-black"
                 />
               </label>
-              <label className="space-y-1.5 text-sm font-bold text-black sm:col-span-2">
-                <span>Form master&apos;s remark</span>
-                <Textarea
-                  value={formData.fmRemark}
-                  onChange={(event) => setFormData((previous) => ({ ...previous, fmRemark: event.target.value }))}
-                  placeholder="Add a helpful comment about the student's progress…"
-                  maxLength={1500}
-                  rows={4}
-                  disabled={loading || isStamped}
-                  className="min-h-28 resize-y border-2 border-black bg-white font-medium text-black placeholder:text-gray-600 focus-visible:ring-black"
-                />
-                <span className="block text-right text-xs font-semibold text-gray-700">{formData.fmRemark.length}/1500</span>
-              </label>
+              {([
+                ["affective", "Affective domain"],
+                ["psychomotor", "Psychomotor domain"],
+                ["combined", "Combined comment"],
+              ] as const).map(([domain, label]) => (
+                <label key={domain} className="space-y-1.5 text-sm font-bold text-black">
+                  <span>{label}</span>
+                  <select
+                    value={commentSelections[domain]}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      const nextSelections =
+                        domain === "combined"
+                          ? { affective: "", psychomotor: "", combined: value }
+                          : { ...commentSelections, [domain]: value, combined: "" };
+                      updateCommentSelections(nextSelections);
+                    }}
+                    disabled={loading || isStamped}
+                    className="h-11 w-full rounded-md border-2 border-black bg-white px-3 text-sm font-medium text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black disabled:bg-gray-100"
+                  >
+                    <option value="">Select a comment…</option>
+                    {Object.entries(getCommentOptions(domain)).map(([rating, options]) => (
+                      <optgroup key={rating} label={rating}>
+                        {options.map((comment) => (
+                          <option key={comment} value={comment}>{comment}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              {hasUnmatchedSavedRemark && (
+                <div className="flex items-start justify-between gap-3 rounded-md border border-gray-300 p-2 text-xs text-gray-700 sm:col-span-2">
+                  <p>
+                    Previously saved comment: <span className="font-medium">{formData.fmRemark}</span>
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => updateCommentSelections(emptyCommentSelections)}
+                    disabled={loading || isStamped}
+                    className="h-auto shrink-0 px-2 py-1 text-xs text-black"
+                  >
+                    Clear
+                  </Button>
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -261,7 +417,7 @@ export function ReportCardModal({
         {/* ── Printable area ── */}
         <div
           ref={printRef}
-          className="bg-white text-slate-900 p-4 sm:p-8 print:p-0 w-full mx-auto"
+          className="print-report-sheet bg-white text-slate-900 p-4 sm:p-8 print:p-0 w-full mx-auto"
         >
           {/* Header */}
           <ReportHeader school={school} student={student} />
@@ -315,7 +471,7 @@ export function ReportCardModal({
               <h4 className="text-[10px] font-black uppercase mb-1.5 print:text-[6pt] print:mb-0.5">
                 Form Master&apos;s Remark
               </h4>
-              <p className="text-[10px] print:text-[6.5pt] text-slate-700 leading-snug">
+              <p className="whitespace-pre-line text-[10px] print:text-[6.5pt] text-slate-700 leading-snug">
                 {formData.fmRemark || "—"}
               </p>
             </div>

@@ -1,8 +1,9 @@
 "use server";
 
 import { db } from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { TermName } from "@prisma/client";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -56,6 +57,8 @@ export async function createSession(name: string) {
       select: { id: true },
     });
     revalidatePath("/admin/sessions");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.currentTerm);
   } catch (e: unknown) {
     handlePrismaError(e, "session");
   }
@@ -69,6 +72,8 @@ export async function updateSession(id: string, name: string) {
       select: { id: true },
     });
     revalidatePath("/admin/sessions");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.currentTerm);
   } catch (e: unknown) {
     handlePrismaError(e, "session");
   }
@@ -78,6 +83,8 @@ export async function deleteSession(id: string) {
   try {
     await db.academicSession.delete({ where: { id } });
     revalidatePath("/admin/sessions");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.currentTerm);
   } catch (e: unknown) {
     handlePrismaError(e, "session");
   }
@@ -90,6 +97,8 @@ export async function setCurrentSession(id: string) {
       db.academicSession.update({ where: { id }, data: { isCurrent: true } }),
     ]);
     revalidatePath("/admin/sessions");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.currentTerm);
   } catch (e: unknown) {
     handlePrismaError(e, "session");
   }
@@ -119,6 +128,8 @@ export async function createTerm(sessionId: string, data: TermFormData) {
       select: { id: true },
     });
     revalidatePath("/admin/sessions");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.currentTerm);
   } catch (e: unknown) {
     handlePrismaError(e, "term");
   }
@@ -137,6 +148,8 @@ export async function updateTerm(id: string, data: TermFormData) {
       select: { id: true },
     });
     revalidatePath("/admin/sessions");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.currentTerm);
   } catch (e: unknown) {
     handlePrismaError(e, "term");
   }
@@ -146,6 +159,8 @@ export async function deleteTerm(id: string) {
   try {
     await db.term.delete({ where: { id } });
     revalidatePath("/admin/sessions");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.currentTerm);
   } catch (e: unknown) {
     handlePrismaError(e, "term");
   }
@@ -158,6 +173,8 @@ export async function setCurrentTerm(id: string) {
       db.term.update({ where: { id }, data: { isCurrent: true } }),
     ]);
     revalidatePath("/admin/sessions");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.currentTerm);
   } catch (e: unknown) {
     handlePrismaError(e, "term");
   }

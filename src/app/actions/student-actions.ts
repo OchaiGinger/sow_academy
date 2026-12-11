@@ -2,11 +2,12 @@
 
 import { db } from "@/lib/prisma";
 import { studentSchema } from "@/lib/zodSchemas";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { createStudentResultSerial } from "@/lib/result-access";
 import { generateStudentAdmissionNo } from "@/lib/student-serial";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 export async function createStudent(rawInput: unknown) {
   const result = studentSchema.safeParse(rawInput);
@@ -59,6 +60,8 @@ export async function createStudent(rawInput: unknown) {
       });
 
       revalidatePath("/admin/students");
+      revalidatePath("/admin/id-cards");
+      updateTag(CACHE_TAGS.studentRecords);
       return { success: true, admissionNo, message: "Student profile created for existing user." };
     }
 
@@ -103,6 +106,8 @@ export async function createStudent(rawInput: unknown) {
     ]);
 
     revalidatePath("/admin/students");
+    revalidatePath("/admin/id-cards");
+    updateTag(CACHE_TAGS.studentRecords);
     return { success: true, admissionNo };
   } catch (error: unknown) {
     console.error("CREATE_STUDENT_ERROR:", error);
@@ -135,6 +140,8 @@ export async function deleteStudent(id: string) {
     await db.user.delete({ where: { id: student.userId } });
 
     revalidatePath("/admin/students");
+    revalidatePath("/admin/id-cards");
+    updateTag(CACHE_TAGS.studentRecords);
     return { success: true, admissionNo: student.admissionNo };
   } catch (error) {
     console.error("DELETE_STUDENT_ERROR:", error);
@@ -189,6 +196,8 @@ export async function updateStudent(studentId: string, rawInput: unknown) {
     ]);
 
     revalidatePath("/admin/students");
+    revalidatePath("/admin/id-cards");
+    updateTag(CACHE_TAGS.studentRecords);
     return { success: true, message: "Student record updated successfully." };
   } catch (error: unknown) {
     console.error("UPDATE_STUDENT_ERROR:", error);
@@ -256,6 +265,7 @@ export async function updateStudentSubjects(studentId: string, rawClassSubjectId
     revalidatePath("/admin/subjects");
     revalidatePath("/student");
     revalidatePath("/teacher/scores");
+    updateTag(CACHE_TAGS.studentRecords);
     return { success: true };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Failed to update student subjects." };

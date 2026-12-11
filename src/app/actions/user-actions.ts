@@ -3,10 +3,11 @@
 import { db } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
 import { createStudentResultSerial } from "@/lib/result-access";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 const convertToStudentSchema = z.object({
   userId: z.string().min(1),
@@ -81,6 +82,8 @@ export async function convertUserToStudent(rawInput: unknown) {
 
     revalidatePath("/admin/users");
     revalidatePath("/admin/students");
+    revalidatePath("/admin/id-cards");
+    updateTag(CACHE_TAGS.studentRecords);
     return { success: true, admissionNo };
   } catch (error) {
     console.error("CONVERT_USER_TO_STUDENT_ERROR:", error);

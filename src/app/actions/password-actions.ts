@@ -2,9 +2,10 @@
 
 import { db } from "@/lib/prisma";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 export async function setClassPassword(
   termId: string,
@@ -31,4 +32,5 @@ export async function setClassPassword(
   revalidatePath("/admin/card-passwords");
   revalidatePath("/student");
   revalidatePath("/student/results");
+  updateTag(CACHE_TAGS.resultAccess);
 }

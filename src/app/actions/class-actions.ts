@@ -1,7 +1,8 @@
 "use server";
 
 import { db } from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 export async function upsertClass(data: {
   id?: string;
@@ -23,6 +24,9 @@ export async function upsertClass(data: {
       });
     }
     revalidatePath("/admin/classes");
+    revalidatePath("/admin/id-cards");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.studentRecords);
     return { success: true };
   } catch {
     return { success: false, error: "Class name must be unique." };

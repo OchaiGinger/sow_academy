@@ -2,9 +2,10 @@
 
 import { db } from "@/lib/prisma";
 import { subjectSchema } from "@/lib/zodSchemas";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 function isJuniorSecondary(name: string, level: string) {
   return /^(?:JSS|JUNIOR(?:\s+SECONDARY)?)\s*[-_]?\s*[1-3](?:\s*[A-Z])?$/i.test(level.trim()) ||
@@ -120,6 +121,7 @@ export async function upsertSubject(rawInput: unknown) {
     revalidatePath("/teacher/scores");
     revalidatePath("/student");
     revalidatePath("/form-master/results");
+    updateTag(CACHE_TAGS.studentRecords);
     return { success: true, id: saved.id };
   } catch (error) {
     console.error(error);
@@ -139,6 +141,8 @@ export async function deleteSubject(id: string) {
   try {
     await db.subject.delete({ where: { id } });
     revalidatePath("/admin/subjects");
+    revalidatePath("/student");
+    updateTag(CACHE_TAGS.studentRecords);
     return { success: true };
   } catch (error) {
     console.error(error);

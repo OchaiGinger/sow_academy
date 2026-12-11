@@ -1,6 +1,5 @@
 // app/(dashboard)/student/page.tsx
 import { StatsCard } from "@/components/shared/stats-card";
-import { db } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +8,12 @@ import { Unlock, Lock, FileText } from "lucide-react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { generateStudentResultCode } from "@/lib/result-access";
+import {
+  getCachedStudentByUserId,
+  getCachedStudentDashboardData,
+  getCachedSchoolBranding,
+} from "@/lib/cached-queries";
+import { CARD_CSS, IdCard } from "@/components/id-cards/id-card";
 
 export default async function StudentDashboard() {
   const session = await auth.api.getSession({
@@ -17,32 +22,15 @@ export default async function StudentDashboard() {
 
   if (!session) redirect("/login");
 
-  const student = await db.student.findUnique({
-    where: { userId: session.user.id },
-    include: { class: true, user: { select: { name: true, email: true } } },
-  });
+  const student = await getCachedStudentByUserId(session.user.id);
 
   if (!student)
     return <div className="p-8 text-center">Student profile not found.</div>;
 
-  const activeTerm = await db.term.findFirst({
-    where: { isCurrent: true },
-    include: {
-      cardPassword: {
-        where: { classId: student.classId },
-      },
-    },
-  });
-
-  const registeredSubjects = await db.classSubject.count({
-    where: {
-      classId: student.classId,
-      OR: [
-        { isElective: false },
-        { studentEnrollments: { some: { studentId: student.id } } },
-      ],
-    },
-  });
+  const [{ activeTerm, registeredSubjects }, school] = await Promise.all([
+    getCachedStudentDashboardData(student.id, student.classId),
+    getCachedSchoolBranding(),
+  ]);
 
   const isReleased = !!activeTerm?.cardPassword.length;
   const personalResultCode = isReleased && activeTerm
@@ -89,6 +77,30 @@ export default async function StudentDashboard() {
           </div>
         </div>
       </div>
+
+      <section className="bg-bg-surface border border-border-subtle rounded-sm p-5 md:p-6">
+        <div className="mb-4">
+          <h2 className="text-xs md:text-sm font-bold uppercase tracking-wider">
+            My Student ID Card
+          </h2>
+          <p className="mt-1 text-xs text-text-secondary">
+            Your school ID card is available here for reference.
+          </p>
+        </div>
+        <style>{CARD_CSS}</style>
+        <div className="flex justify-center overflow-x-auto py-2">
+          <IdCard
+            student={student}
+            school={{
+              name: school?.name ?? "SOWA Academy",
+              email: school?.email ?? "",
+              logoUrl: school?.logoUrl ?? null,
+            }}
+            logo={school?.logoUrl ?? undefined}
+            sessionLabel={activeTerm?.session.name ?? "Student ID"}
+          />
+        </div>
+      </section>
 
       {/* Stats Grid - Responsive Column Spans */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
