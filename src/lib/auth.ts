@@ -1,12 +1,9 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { db } from "@/lib/prisma";
+import { getAppUrl } from "@/lib/app-url";
 
-const baseURL = process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL;
-
-if (!baseURL) {
-  throw new Error("BETTER_AUTH_URL or NEXT_PUBLIC_APP_URL must be set.");
-}
+const baseURL = getAppUrl();
 
 export const auth = betterAuth({
   baseURL,
