@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const school = await db.school.findFirst({ select: { logoUrl: true } });
   const schoolBadge = school?.logoUrl ? "/app-icon" : "/logo.svg";

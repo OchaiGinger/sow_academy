@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/prisma";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 
+export const dynamic = "force-dynamic";
+
 // FIX: Added STUDENT here
 const ALLOWED_ROLES = ["PRINCIPAL", "TEACHER", "ADMIN", "STUDENT", "SUPER_ADMIN"] as const;
 type AllowedRole = (typeof ALLOWED_ROLES)[number];

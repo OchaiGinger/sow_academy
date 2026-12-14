@@ -20,6 +20,10 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Database TLS
+
+For an Aiven PostgreSQL database, set `DATABASE_CA_CERT` in the deployment environment to the complete PEM contents of that service's CA certificate. When this variable is set, the Prisma PostgreSQL adapter uses the certificate and removes `sslmode` from `DATABASE_URL` so it does not override the TLS configuration. Leave it unset for providers that do not require a custom CA certificate.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

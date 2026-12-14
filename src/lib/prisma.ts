@@ -2,9 +2,16 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 const createPrismaClient = () => {
-  const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL!,
-  });
+  const connectionString = process.env.DATABASE_URL!;
+  const ca = process.env.DATABASE_CA_CERT;
+  let adapter: PrismaPg;
+  if (ca) {
+    const url = new URL(connectionString);
+    url.searchParams.delete("sslmode");
+    adapter = new PrismaPg({ connectionString: url.toString(), ssl: { ca } });
+  } else {
+    adapter = new PrismaPg({ connectionString });
+  }
 
   const client = new PrismaClient({
     adapter,
