@@ -5,7 +5,9 @@ import { computeGrade } from "@/utils/score-utils";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { ScoreInputSchema } from "@/lib/zodSchemas";
+import { ScoreInputSchema, type ScoreInput } from "@/lib/zodSchemas";
+
+const ScoreBatchInputSchema = ScoreInputSchema.array().min(1);
 
 export async function getStudentsWithScores(classSubjectId: string) {
   if (!classSubjectId) return null;
@@ -91,84 +93,114 @@ export async function getStudentsWithScores(classSubjectId: string) {
   }
 }
 
-export async function upsertScore(input: {
-  studentId: string;
-  classSubjectId: string;
-  termId: string;
-  assignment1: number;
-  assignment2: number;
-  test1: number;
-  test2: number;
-  test3: number;
-  exam: number;
-}) {
+export async function upsertScore(input: ScoreInput) {
+  await upsertScores([input]);
+}
+
+export async function upsertScores(rawInputs: unknown) {
+  const parsed = ScoreBatchInputSchema.safeParse(rawInputs);
+  if (!parsed.success) throw new Error("Invalid score data");
+
+  const inputs = parsed.data;
+  const { classSubjectId, termId } = inputs[0];
+  if (
+    inputs.some(
+      (input) =>
+        input.classSubjectId !== classSubjectId || input.termId !== termId,
+    )
+  ) {
+    throw new Error("A score batch must use one class subject and term.");
+  }
+
+  const studentIds = inputs.map((input) => input.studentId);
+  if (new Set(studentIds).size !== studentIds.length) {
+    throw new Error("A student can only appear once in a score batch.");
+  }
+
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) throw new Error("Unauthorized");
 
-  const parsed = ScoreInputSchema.safeParse(input);
-  if (!parsed.success) throw new Error("Invalid score data");
-  input = parsed.data;
-
-  const [classSubject, student] = await Promise.all([
-    db.classSubject.findUnique({
-      where: { id: input.classSubjectId },
-      select: { id: true, classId: true, teacherId: true, isElective: true },
-    }),
-    db.student.findUnique({
-      where: { id: input.studentId },
-      select: { id: true, classId: true },
-    }),
-  ]);
-  if (!classSubject || !student || student.classId !== classSubject.classId) {
-    throw new Error("Student does not belong to this class subject.");
-  }
-  if (classSubject.isElective) {
-    const enrollment = await db.studentClassSubject.findUnique({
-      where: {
-        studentId_classSubjectId: {
-          studentId: student.id,
-          classSubjectId: classSubject.id,
-        },
-      },
-      select: { id: true },
-    });
-    if (!enrollment) throw new Error("Student is not enrolled in this elective.");
-  }
-  if (session.user.role === "TEACHER" || session.user.role === "PRINCIPAL") {
-    const teacher = await db.teacher.findUnique({
-      where: { userId: session.user.id },
-      select: { id: true },
-    });
-    if (!teacher || classSubject.teacherId !== teacher.id) {
-      throw new Error("You are not assigned to this subject.");
-    }
-  } else if (session.user.role !== "ADMIN") {
+  const isAdmin = session.user.role === "ADMIN";
+  if (
+    !isAdmin &&
+    session.user.role !== "TEACHER" &&
+    session.user.role !== "PRINCIPAL"
+  ) {
     throw new Error("Unauthorized");
   }
 
-  const openWindows = await db.scoreWindow.findMany({
-    where: { termId: input.termId, isOpen: true },
-    select: { component: true },
+  const classSubject = await db.classSubject.findUnique({
+    where: { id: classSubjectId },
+    select: { id: true, classId: true, teacherId: true, isElective: true },
   });
-  if (session.user.role !== "ADMIN") {
-    const openComponents = new Set(openWindows.map((window) => window.component));
-    const previousScore = await db.score.findUnique({
+  if (!classSubject) throw new Error("Class subject not found.");
+
+  const [students, teacher] = await Promise.all([
+    db.student.findMany({
+      where: { id: { in: studentIds } },
+      select: { id: true, classId: true },
+    }),
+    !isAdmin
+      ? db.teacher.findUnique({
+          where: { userId: session.user.id },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+  ]);
+  if (
+    students.length !== studentIds.length ||
+    students.some((student) => student.classId !== classSubject.classId)
+  ) {
+    throw new Error("Every student must belong to this class subject.");
+  }
+
+  if (classSubject.isElective) {
+    const enrollments = await db.studentClassSubject.findMany({
       where: {
-        studentId_classSubjectId_termId: {
-          studentId: input.studentId,
-          classSubjectId: input.classSubjectId,
-          termId: input.termId,
-        },
+        classSubjectId: classSubject.id,
+        studentId: { in: studentIds },
       },
-      select: {
-        assignment1: true,
-        assignment2: true,
-        test1: true,
-        test2: true,
-        test3: true,
-        exam: true,
-      },
+      select: { studentId: true },
     });
+    if (enrollments.length !== studentIds.length) {
+      throw new Error("Every student must be enrolled in this elective.");
+    }
+  }
+
+  if (!isAdmin) {
+    if (!teacher || classSubject.teacherId !== teacher.id) {
+      throw new Error("You are not assigned to this subject.");
+    }
+  }
+
+  if (!isAdmin) {
+    const [openWindows, previousScores] = await Promise.all([
+      db.scoreWindow.findMany({
+        where: { termId, isOpen: true },
+        select: { component: true },
+      }),
+      db.score.findMany({
+        where: {
+          studentId: { in: studentIds },
+          classSubjectId,
+          termId,
+        },
+        select: {
+          studentId: true,
+          assignment1: true,
+          assignment2: true,
+          test1: true,
+          test2: true,
+          test3: true,
+          exam: true,
+        },
+      }),
+    ]);
+
+    const openComponents = new Set(openWindows.map((window) => window.component));
+    const previousByStudent = new Map(
+      previousScores.map((score) => [score.studentId, score]),
+    );
     const components = [
       ["ASSIGNMENT1", "assignment1"],
       ["ASSIGNMENT2", "assignment2"],
@@ -177,54 +209,62 @@ export async function upsertScore(input: {
       ["TEST3", "test3"],
       ["EXAM", "exam"],
     ] as const;
-    for (const [component, field] of components) {
-      if (!openComponents.has(component) && input[field] !== (previousScore?.[field] ?? 0)) {
-        throw new Error(`${component.replace(/\d/, " $&")} score entry is closed.`);
+
+    for (const input of inputs) {
+      const previousScore = previousByStudent.get(input.studentId);
+      for (const [component, field] of components) {
+        if (
+          !openComponents.has(component) &&
+          input[field] !== (previousScore?.[field] ?? 0)
+        ) {
+          throw new Error(`${component.replace(/\d/, " $&")} score entry is closed.`);
+        }
       }
     }
   }
 
-  const total =
-    input.assignment1 +
-    input.assignment2 +
-    input.test1 +
-    input.test2 +
-    input.test3 +
-    input.exam;
+  await db.$transaction(
+    inputs.map((input) => {
+      const total =
+        input.assignment1 +
+        input.assignment2 +
+        input.test1 +
+        input.test2 +
+        input.test3 +
+        input.exam;
+      const { grade, remark } = computeGrade(total);
+      const scoreData = {
+        assignment1: input.assignment1,
+        assignment2: input.assignment2,
+        test1: input.test1,
+        test2: input.test2,
+        test3: input.test3,
+        exam: input.exam,
+        total,
+        grade,
+        remark,
+      };
 
-  const { grade, remark } = computeGrade(total);
-
-  const scoreData = {
-    assignment1: input.assignment1,
-    assignment2: input.assignment2,
-    test1: input.test1,
-    test2: input.test2,
-    test3: input.test3,
-    exam: input.exam,
-    total,
-    grade,
-    remark,
-  };
-
-  await db.score.upsert({
-    where: {
-      studentId_classSubjectId_termId: {
-        studentId: input.studentId,
-        classSubjectId: input.classSubjectId,
-        termId: input.termId,
-      },
-    },
-    update: scoreData,
-    create: {
-      studentId: input.studentId,
-      classSubjectId: input.classSubjectId,
-      termId: input.termId,
-      ...scoreData,
-    },
-    // Only return id — we don't need the full record back
-    select: { id: true },
-  });
+      return db.score.upsert({
+        where: {
+          studentId_classSubjectId_termId: {
+            studentId: input.studentId,
+            classSubjectId: input.classSubjectId,
+            termId: input.termId,
+          },
+        },
+        update: scoreData,
+        create: {
+          studentId: input.studentId,
+          classSubjectId: input.classSubjectId,
+          termId: input.termId,
+          ...scoreData,
+        },
+        select: { id: true },
+      });
+    }),
+  );
 
   // Revalidate so router.refresh() gets fresh data immediately
-  revalidatePath(`/teacher/scores/${input.classSubjectId}`);
+  revalidatePath(`/teacher/scores/${classSubjectId}`);
 }

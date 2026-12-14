@@ -1,52 +1,61 @@
 import { StatsCard } from "@/components/shared/stats-card";
 import { db } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getCurrentSession } from "@/lib/server-access";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { redirect } from "next/navigation";
 
 export default async function TeacherDashboard() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  // 1. Fetch Teacher with assigned subjects and the students in those classes
+  const session = await getCurrentSession();
+  if (!session) redirect("/login");
+
   const teacher = await db.teacher.findUnique({
-    where: { userId: session?.user.id },
-    include: {
+    where: { userId: session.user.id },
+    select: {
       user: { select: { name: true, image: true } },
       classSubjects: {
-        include: {
+        select: {
+          id: true,
+          isElective: true,
           class: {
-            include: {
+            select: {
+              id: true,
+              name: true,
               _count: { select: { students: true } },
-              students: { select: { id: true } },
             },
           },
-          subject: true,
-          _count: { select: { scores: true } },
+          subject: { select: { name: true } },
+          _count: {
+            select: { scores: true, studentEnrollments: true },
+          },
         },
       },
     },
   });
 
-  // 2. Calculate Unique Students
-  // We use a Set to ensure we don't double-count a student if they are in multiple classes assigned to you
-  const studentIds = new Set();
-  teacher?.classSubjects.forEach((cs) => {
-    cs.class.students.forEach((s) => studentIds.add(s.id));
-  });
-  const totalStudents = studentIds.size;
-
-  // 3. Calculate Score Entry Progress
-  // This logic assumes every student in a class needs a score for that class-subject
-  let totalPotentialScores = 0;
-  let actualScoresEntered = 0;
-
-  teacher?.classSubjects.forEach((cs) => {
-    totalPotentialScores += cs.class._count.students;
-    actualScoresEntered += cs._count.scores;
-  });
+  const classStudentCounts = new Map(
+    teacher?.classSubjects.map((cs) => [
+      cs.class.id,
+      cs.class._count.students,
+    ]) ?? [],
+  );
+  const totalStudents = Array.from(classStudentCounts.values()).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  const totalPotentialScores =
+    teacher?.classSubjects.reduce(
+      (total, cs) =>
+        total +
+        (cs.isElective
+          ? cs._count.studentEnrollments
+          : cs.class._count.students),
+      0,
+    ) ?? 0;
+  const actualScoresEntered =
+    teacher?.classSubjects.reduce((total, cs) => total + cs._count.scores, 0) ??
+    0;
 
   const completionRate =
     totalPotentialScores > 0
@@ -103,8 +112,32 @@ export default async function TeacherDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
+              {!teacher && session.user.role === "TEACHER" && (
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="px-6 py-6 text-center text-sm text-text-secondary"
+                  >
+                    Your account does not have a linked teacher profile. Ask an
+                    admin to link it so your assigned classes and records appear.
+                  </td>
+                </tr>
+              )}
+              {teacher && teacher.classSubjects.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="px-6 py-6 text-center text-sm text-text-secondary"
+                  >
+                    No subject-classes are assigned to this teacher account.
+                    Ask an admin to assign them.
+                  </td>
+                </tr>
+              )}
               {teacher?.classSubjects.map((cs) => {
-                const classStudentCount = cs.class._count.students;
+                const classStudentCount = cs.isElective
+                  ? cs._count.studentEnrollments
+                  : cs.class._count.students;
                 const scoreCount = cs._count.scores;
                 const isComplete =
                   scoreCount >= classStudentCount && classStudentCount > 0;
@@ -119,7 +152,11 @@ export default async function TeacherDashboard() {
                     </td>
                     <td className="px-6 py-4 font-bold">{cs.subject.name}</td>
                     <td className="px-6 py-4">
-                      {isComplete ? (
+                      {classStudentCount === 0 ? (
+                        <span className="text-text-tertiary text-xs">
+                          No students enrolled
+                        </span>
+                      ) : isComplete ? (
                         <span className="text-green-500 text-xs font-bold uppercase">
                           Completed
                         </span>
@@ -140,7 +177,6 @@ export default async function TeacherDashboard() {
                   </tr>
                 );
               })}
-              {/* Empty state remains the same */}
             </tbody>
           </table>
         </div>

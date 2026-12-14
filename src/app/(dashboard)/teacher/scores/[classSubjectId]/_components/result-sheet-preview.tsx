@@ -8,23 +8,13 @@ import {
   gradeDistribution,
   type ScoreRowWithTotals,
 } from "@/utils/score-utils";
-import { ChevronRight } from "lucide-react";
-import type { getStudentsWithScores } from "@/app/actions/score-actions";
-
-type FullPageData = NonNullable<
-  Awaited<ReturnType<typeof getStudentsWithScores>>
->;
 
 interface ResultSheetPreviewProps {
   rows: ScoreRowWithTotals[];
-  students: FullPageData["students"];
-  onStudentClick?: (student: FullPageData["students"][number]) => void;
 }
 
 export default function ResultSheetPreview({
   rows = [],
-  students,
-  onStudentClick,
 }: ResultSheetPreviewProps) {
   const safeRows = Array.isArray(rows) ? rows : [];
   const positionMap = buildPositionMap(safeRows);
@@ -80,17 +70,15 @@ export default function ResultSheetPreview({
         <div className="divide-y divide-gray-300">
           {sorted.length === 0 ? (
             <div className="p-8 text-center text-sm font-bold text-black">
-              No records yet. Tap a student to enter scores.
+              No students are available for this class subject.
             </div>
           ) : (
             sorted.map((row) => {
-              const student = students.find((s) => s.id === row.studentId);
               const displayedGrade = row.hasSavedScore ? row.grade : "—";
               return (
-                <button
+                <div
                   key={row.studentId}
-                  onClick={() => student && onStudentClick?.(student)}
-                  className="grid w-full grid-cols-[2rem_1fr_4rem_3.5rem_1rem] items-center gap-2 px-3 py-4 text-left text-black transition-colors hover:bg-gray-100 sm:grid-cols-[2.5rem_1fr_5rem_4rem_1rem]"
+                  className="grid w-full grid-cols-[2rem_1fr_4rem_3.5rem_1rem] items-center gap-2 px-3 py-4 text-left text-black sm:grid-cols-[2.5rem_1fr_5rem_4rem_1rem]"
                 >
                   <span className="text-sm font-black text-black">
                     {positionMap.get(row.studentId) ?? "-"}
@@ -104,26 +92,23 @@ export default function ResultSheetPreview({
                   <div className="flex justify-center">
                     <Badge
                       className={cn(
-                        row.hasSavedScore ? gradeColor(row.grade) : "border-black bg-white text-black",
-                        "border-black bg-white px-1.5 py-0 text-xs font-black text-black",
+                        row.hasSavedScore
+                          ? gradeColor(row.grade)
+                          : "border-black bg-white text-black",
+                        "px-1.5 py-0 text-xs font-black",
                       )}
                     >
                       {displayedGrade}
                     </Badge>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-black" />
-                </button>
+                  <span />
+                </div>
               );
             })
           )}
         </div>
       </div>
 
-      {onStudentClick && sorted.length > 0 && (
-        <p className="text-center text-xs font-bold text-black">
-          Tap a student to enter or edit their scores
-        </p>
-      )}
     </div>
   );
 }

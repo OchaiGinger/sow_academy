@@ -139,6 +139,16 @@ export async function deleteSubject(id: string) {
   }
 
   try {
+    const scoreCount = await db.score.count({
+      where: { classSubject: { subjectId: id } },
+    });
+    if (scoreCount > 0) {
+      return {
+        success: false,
+        error: "Cannot delete a subject that has recorded scores.",
+      };
+    }
+
     await db.subject.delete({ where: { id } });
     revalidatePath("/admin/subjects");
     revalidatePath("/student");

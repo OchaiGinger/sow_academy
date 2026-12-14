@@ -1,11 +1,12 @@
+import { cache } from "react";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 
-export async function getCurrentSession() {
+export const getCurrentSession = cache(async function getCurrentSession() {
   return auth.api.getSession({ headers: await headers() });
-}
+});
 
 export async function requireAuthenticatedSession() {
   const session = await getCurrentSession();

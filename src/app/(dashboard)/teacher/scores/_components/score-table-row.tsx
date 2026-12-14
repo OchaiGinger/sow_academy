@@ -25,6 +25,7 @@ interface ScoreTableRowProps {
   index: number;
   position: number;
   isSaved: boolean;
+  openWindows: Set<string>;
   onUpdate: (studentId: string, field: ScoreField, value: number) => void;
 }
 
@@ -42,6 +43,7 @@ export function ScoreTableRow({
   index,
   position,
   isSaved,
+  openWindows,
   onUpdate,
 }: ScoreTableRowProps) {
   const rowState = row.dirty
@@ -77,31 +79,37 @@ export function ScoreTableRow({
         <ScoreSelect
           value={row.assignment1}
           options={ASSIGNMENT_OPTS}
+          disabled={!openWindows.has("ASSIGNMENT1")}
           onChange={(v) => onUpdate(row.studentId, "assignment1", v)}
         />
         <ScoreSelect
           value={row.assignment2}
           options={ASSIGNMENT_OPTS}
+          disabled={!openWindows.has("ASSIGNMENT2")}
           onChange={(v) => onUpdate(row.studentId, "assignment2", v)}
         />
         <ScoreSelect
           value={row.test1}
           options={TEST_OPTS}
+          disabled={!openWindows.has("TEST1")}
           onChange={(v) => onUpdate(row.studentId, "test1", v)}
         />
         <ScoreSelect
           value={row.test2}
           options={TEST_OPTS}
+          disabled={!openWindows.has("TEST2")}
           onChange={(v) => onUpdate(row.studentId, "test2", v)}
         />
         <ScoreSelect
           value={row.test3}
           options={TEST_OPTS}
+          disabled={!openWindows.has("TEST3")}
           onChange={(v) => onUpdate(row.studentId, "test3", v)}
         />
         <ScoreSelect
           value={row.exam}
           options={EXAM_OPTS}
+          disabled={!openWindows.has("EXAM")}
           onChange={(v) => onUpdate(row.studentId, "exam", v)}
         />
 
@@ -120,7 +128,7 @@ export function ScoreTableRow({
           <Badge
             className={cn(
               gradeColor(row.grade),
-              "border-black bg-white px-1.5 py-0 text-[10px] font-black text-black",
+              "px-1.5 py-0 text-[10px] font-black",
             )}
           >
             {row.grade}
@@ -161,7 +169,7 @@ export function ScoreTableRow({
             <Badge
               className={cn(
                 gradeColor(row.grade),
-                "border-black bg-white px-1.5 py-0 text-[10px] font-black text-black",
+                "px-1.5 py-0 text-[10px] font-black",
               )}
             >
               {row.grade}
@@ -184,6 +192,16 @@ export function ScoreTableRow({
               <ScoreSelect
                 value={row[col.field]}
                 options={col.opts}
+                disabled={!openWindows.has(
+                  {
+                    assignment1: "ASSIGNMENT1",
+                    assignment2: "ASSIGNMENT2",
+                    test1: "TEST1",
+                    test2: "TEST2",
+                    test3: "TEST3",
+                    exam: "EXAM",
+                  }[col.field],
+                )}
                 onChange={(v) => onUpdate(row.studentId, col.field, v)}
               />
             </div>

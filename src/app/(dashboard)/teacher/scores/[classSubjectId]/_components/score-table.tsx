@@ -10,6 +10,7 @@ interface ScoreTableProps {
   rows: ScoreRowWithTotals[];
   positionMap: Map<string, number>;
   savedIds: Set<string>;
+  openWindows: Set<string>;
   onUpdate: (studentId: string, field: ScoreField, value: number) => void;
 }
 
@@ -17,6 +18,7 @@ export function ScoreTable({
   rows,
   positionMap,
   savedIds,
+  openWindows,
   onUpdate,
 }: ScoreTableProps) {
   return (
@@ -46,6 +48,7 @@ export function ScoreTable({
               index={idx}
               position={positionMap.get(row.studentId) ?? 0}
               isSaved={savedIds.has(row.studentId) && !row.dirty}
+              openWindows={openWindows}
               onUpdate={onUpdate}
             />
           ))}

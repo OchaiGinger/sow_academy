@@ -61,7 +61,11 @@ export function SubjectList({ initialSubjects, classes, teachers }: SubjectListP
   const handleDelete = async (id: string) => {
     if (confirm("Are you sure you want to delete this subject?")) {
       try {
-        await deleteSubject(id);
+        const result = await deleteSubject(id);
+        if (!result.success) {
+          toast.error(result.error);
+          return;
+        }
         toast.success("Subject deleted successfully");
       } catch {
         toast.error("Failed to delete subject");

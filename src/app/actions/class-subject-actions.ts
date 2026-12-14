@@ -38,6 +38,15 @@ export async function assignSubjectToClass(data: {
 
 export async function removeSubjectFromClass(classSubjectId: string) {
   await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
+  const scoreCount = await db.score.count({ where: { classSubjectId } });
+  if (scoreCount > 0) {
+    return {
+      success: false,
+      error: "Cannot remove a subject-class that has recorded scores.",
+    };
+  }
+
   await db.classSubject.delete({ where: { id: classSubjectId } });
   revalidatePath("/admin/classes");
+  return { success: true };
 }
