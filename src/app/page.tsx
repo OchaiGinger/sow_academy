@@ -2,6 +2,16 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 
+export const dynamic = "force-dynamic";
+
+const ROLE_HOME: Record<string, string> = {
+  SUPER_ADMIN: "/super-admin",
+  ADMIN: "/admin",
+  PRINCIPAL: "/teacher",
+  TEACHER: "/teacher",
+  STUDENT: "/student",
+};
+
 export default async function Home() {
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -11,25 +21,5 @@ export default async function Home() {
     redirect("/login");
   }
 
-  const role = session.user.role;
-
-  switch (role) {
-    case "ADMIN":
-      redirect("/admin");
-
-    case "PRINCIPAL":
-      // Principals share the teacher dashboard — they are
-      // distinguished by the isPrincipal flag inside the layout,
-      // not by having a separate route.
-      redirect("/teacher");
-
-    case "TEACHER":
-      redirect("/teacher");
-
-    case "STUDENT":
-      redirect("/student");
-
-    default:
-      redirect("/login");
-  }
+  redirect(ROLE_HOME[String(session.user.role).toUpperCase()] ?? "/login");
 }

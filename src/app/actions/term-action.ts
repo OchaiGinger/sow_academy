@@ -1,8 +1,10 @@
 "use server";
 
 import { db } from "@/lib/prisma";
+import { requireAuthenticatedSession } from "@/lib/server-access";
 
 export async function getCurrentTermInfo() {
+  await requireAuthenticatedSession();
   try {
     const term = await db.term.findFirst({
       where: { isCurrent: true },
@@ -22,6 +24,7 @@ export async function getCurrentTermInfo() {
 
 // Optional: Helper to fetch subject name if the ID is in the URL
 export async function getSubjectName(subjectId: string) {
+  await requireAuthenticatedSession();
   const subject = await db.subject.findUnique({
     where: { id: subjectId },
     select: { name: true },

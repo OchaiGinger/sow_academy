@@ -4,6 +4,7 @@ import { db } from "@/lib/prisma";
 import { revalidatePath, updateTag } from "next/cache";
 import { TermName } from "@prisma/client";
 import { CACHE_TAGS } from "@/lib/cache-tags";
+import { requireUserRole } from "@/lib/server-access";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -38,6 +39,7 @@ function handlePrismaError(error: unknown, context: string): never {
 // ── Sessions ─────────────────────────────────────────────────────────────────
 
 export async function getSessions() {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     return await db.academicSession.findMany({
       orderBy: { name: "desc" },
@@ -51,6 +53,7 @@ export async function getSessions() {
 }
 
 export async function createSession(name: string) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     await db.academicSession.create({
       data: { name },
@@ -65,6 +68,7 @@ export async function createSession(name: string) {
 }
 
 export async function updateSession(id: string, name: string) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     await db.academicSession.update({
       where: { id },
@@ -80,6 +84,7 @@ export async function updateSession(id: string, name: string) {
 }
 
 export async function deleteSession(id: string) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     await db.academicSession.delete({ where: { id } });
     revalidatePath("/admin/sessions");
@@ -91,6 +96,7 @@ export async function deleteSession(id: string) {
 }
 
 export async function setCurrentSession(id: string) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     await db.$transaction([
       db.academicSession.updateMany({ data: { isCurrent: false } }),
@@ -114,6 +120,7 @@ export interface TermFormData {
 }
 
 export async function createTerm(sessionId: string, data: TermFormData) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     await db.term.create({
       data: {
@@ -136,6 +143,7 @@ export async function createTerm(sessionId: string, data: TermFormData) {
 }
 
 export async function updateTerm(id: string, data: TermFormData) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     await db.term.update({
       where: { id },
@@ -156,6 +164,7 @@ export async function updateTerm(id: string, data: TermFormData) {
 }
 
 export async function deleteTerm(id: string) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     await db.term.delete({ where: { id } });
     revalidatePath("/admin/sessions");
@@ -167,6 +176,7 @@ export async function deleteTerm(id: string) {
 }
 
 export async function setCurrentTerm(id: string) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     await db.$transaction([
       db.term.updateMany({ data: { isCurrent: false } }),

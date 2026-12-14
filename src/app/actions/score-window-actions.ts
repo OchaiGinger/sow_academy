@@ -3,6 +3,7 @@
 import { db } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { ScoreComponent } from "@prisma/client";
+import { requireUserRole } from "@/lib/server-access";
 
 const ALL_COMPONENTS: ScoreComponent[] = [
   "ASSIGNMENT1",
@@ -14,6 +15,7 @@ const ALL_COMPONENTS: ScoreComponent[] = [
 ];
 
 export async function getOrCreateScoreWindows(termId: string) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN", "PRINCIPAL", "TEACHER"]);
   await db.scoreWindow.createMany({
     data: ALL_COMPONENTS.map((component) => ({
       termId,
@@ -36,6 +38,7 @@ export async function toggleScoreWindow(
   opensAt?: string | null,
   closesAt?: string | null,
 ) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   await db.scoreWindow.upsert({
     where: { termId_component: { termId, component } },
     update: {
@@ -59,6 +62,7 @@ export async function toggleScoreWindow(
 
 // Combined into ONE query instead of two sequential round trips
 export async function getOpenWindowsForCurrentTerm() {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN", "PRINCIPAL", "TEACHER"]);
   const windows = await db.scoreWindow.findMany({
     where: {
       term: { isCurrent: true },

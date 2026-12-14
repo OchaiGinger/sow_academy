@@ -3,6 +3,7 @@
 import { db } from "@/lib/prisma";
 import { revalidatePath, updateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
+import { requireUserRole } from "@/lib/server-access";
 
 export type School = {
   id: string;
@@ -20,6 +21,7 @@ export type School = {
 };
 
 export async function getSchools() {
+  await requireUserRole(["SUPER_ADMIN"]);
   try {
     const schools = await db.school.findMany({
       orderBy: { createdAt: "desc" },
@@ -54,6 +56,7 @@ export async function updateSchool(id: string, data: {
   principalName?: string;
   resultCardPrice?: number;
 }) {
+  await requireUserRole(["SUPER_ADMIN"]);
   try {
     const school = await db.school.update({
       where: { id },
@@ -72,6 +75,7 @@ export async function updateSchool(id: string, data: {
 }
 
 export async function deleteSchool(id: string) {
+  await requireUserRole(["SUPER_ADMIN"]);
   try {
     await db.school.delete({ where: { id } });
     revalidatePath("/super-admin");

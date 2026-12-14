@@ -3,6 +3,7 @@
 import { db } from "@/lib/prisma";
 import { revalidatePath, updateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
+import { requireUserRole } from "@/lib/server-access";
 
 export async function upsertClass(data: {
   id?: string;
@@ -10,6 +11,7 @@ export async function upsertClass(data: {
   level: string;
   arm: string;
 }) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     if (data.id) {
       await db.class.update({
@@ -34,6 +36,7 @@ export async function upsertClass(data: {
 }
 
 export async function deleteClass(id: string) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     const cls = await db.class.findUnique({
       where: { id },

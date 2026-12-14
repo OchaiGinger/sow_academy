@@ -1,7 +1,11 @@
 import { db } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { authorizeApiRole } from "@/lib/server-access";
 
 export async function GET() {
+  const denied = await authorizeApiRole(["ADMIN", "SUPER_ADMIN"]);
+  if (denied) return denied;
+
   try {
     const teachers = await db.teacher.findMany({
       select: {

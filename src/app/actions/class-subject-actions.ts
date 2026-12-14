@@ -3,12 +3,14 @@
 
 import { db } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireUserRole } from "@/lib/server-access";
 
 export async function assignSubjectToClass(data: {
   classId: string;
   subjectId: string;
   teacherId?: string;
 }) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     await db.classSubject.upsert({
       where: {
@@ -35,6 +37,7 @@ export async function assignSubjectToClass(data: {
 }
 
 export async function removeSubjectFromClass(classSubjectId: string) {
+  await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   await db.classSubject.delete({ where: { id: classSubjectId } });
   revalidatePath("/admin/classes");
 }
