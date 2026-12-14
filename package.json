@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "prisma generate --schema=prisma/schema.prisma && next dev",
     "build": "prisma generate --schema=prisma/schema.prisma && next build",
+    "build:cloudflare": "prisma generate --schema=prisma/schema.prisma && opennextjs-cloudflare build",
+    "preview:cloudflare": "opennextjs-cloudflare preview",
+    "deploy:cloudflare": "opennextjs-cloudflare deploy",
     "start": "next start",
     "lint": "eslint"
   },
