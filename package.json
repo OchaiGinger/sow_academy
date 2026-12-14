@@ -20,6 +20,7 @@
     "@neondatabase/serverless": "^1.0.2",
     "@novu/api": "^3.19.1",
     "@novu/nextjs": "^3.19.2",
+    "@opennextjs/cloudflare": "^1.21.0",
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
     "@react-pdf/renderer": "^4.4.1",
@@ -73,6 +74,7 @@
     "eslint-config-next": "16.2.3",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.173.1"
   }
 }
