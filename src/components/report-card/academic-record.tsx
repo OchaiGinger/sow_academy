@@ -8,6 +8,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AlertTriangle } from "lucide-react";
+import {
+  GRADE_BANDS,
+  gradeBandFor,
+  gradeDistribution,
+} from "@/utils/score-utils";
 
 export interface ScoredSubject {
   name: string;
@@ -62,9 +67,29 @@ export const AcademicRecord = ({ subjects, allSubjects }: Props) => {
         }));
 
   const missingCount = rows.filter((r) => r.scored === null).length;
+  const gradeCounts = gradeDistribution(
+    rows.flatMap((row) => (row.scored ? [row.scored.total] : [])),
+  ).filter(({ count }) => count > 0);
 
   return (
     <div className="space-y-0">
+      <div className="space-y-1 border-b border-slate-200 bg-slate-50 px-4 py-3 print:px-2 print:py-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[10px] font-black uppercase tracking-wide text-slate-700">
+            Grades by subject
+          </span>
+          <span className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-bold text-slate-800">
+            {gradeCounts.length
+              ? gradeCounts.map(({ grade, count }) => (
+                  <span key={grade}>{grade} - {count}</span>
+                ))
+              : "No grades yet"}
+          </span>
+        </div>
+        <p className="text-[9px] font-medium text-slate-600">
+          Scale: {GRADE_BANDS.map(({ grade, min, max }) => `${grade} ${min}-${max}`).join(" · ")}
+        </p>
+      </div>
       {missingCount > 0 && (
         <div className="flex items-start gap-2 px-4 py-2 bg-amber-50 border-b border-amber-200 print:hidden">
           <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
@@ -109,6 +134,7 @@ export const AcademicRecord = ({ subjects, allSubjects }: Props) => {
           <TableBody>
             {rows.map(({ name, scored }, i) => {
               const missing = scored === null;
+              const grade = missing ? null : gradeBandFor(scored.total).grade;
               return (
                 <TableRow
                   key={i}
@@ -174,10 +200,10 @@ export const AcademicRecord = ({ subjects, allSubjects }: Props) => {
                     className={`text-center font-black text-[11px] print:text-[6.5pt] print:py-[1.5px] print:leading-none px-2 print:px-1 py-2 ${
                       missing
                         ? "text-slate-400 italic"
-                        : (GRADE_COLOR[scored?.grade ?? "F"] ?? "text-red-600")
+                        : GRADE_COLOR[grade ?? "F"]
                     }`}
                   >
-                    {missing ? "—" : scored?.grade || "F"}
+                    {missing ? "—" : grade}
                   </TableCell>
                 </TableRow>
               );

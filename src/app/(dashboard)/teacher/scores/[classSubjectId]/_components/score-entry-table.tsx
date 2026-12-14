@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChevronDown, ChevronUp, Lock, Save } from "lucide-react";
 import { upsertScore } from "@/app/actions/score-actions";
 import { cn } from "@/lib/utils";
+import { computeGrade } from "@/utils/score-utils";
 import { toast } from "sonner";
 
 type Student = {
@@ -118,6 +119,7 @@ export function ScoreEntryTable({
         const sc = student.scores[0];
         const d = drafts[student.id];
         const liveTotal = FIELDS.reduce((sum, f) => sum + (d[f.key] ?? 0), 0);
+        const liveGrade = computeGrade(liveTotal).grade;
         const isOpen = expanded === student.id;
 
         return (
@@ -141,7 +143,7 @@ export function ScoreEntryTable({
                 </div>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                {sc?.grade && <Badge className="text-[10px]">{sc.grade}</Badge>}
+                {sc && <Badge className="text-[10px]">{liveGrade}</Badge>}
                 <span
                   className={cn(
                     "text-sm font-bold",

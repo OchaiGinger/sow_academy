@@ -9,6 +9,7 @@ export interface ScoreRow {
   test3: number;
   exam: number;
   dirty: boolean;
+  hasSavedScore: boolean;
 }
 
 export interface ScoreRowWithTotals extends ScoreRow {
@@ -17,17 +18,33 @@ export interface ScoreRowWithTotals extends ScoreRow {
   remark: string;
 }
 
-// ─── Grading helper ───────────────────────────────────────────────────────────
-// Lives here (not in score-actions) because Next.js requires all exports
-// from a "use server" file to be async functions.
+export const GRADE_BANDS = [
+  { grade: "A", min: 90, max: 100, remark: "Excellent" },
+  { grade: "B", min: 70, max: 89, remark: "Very Good" },
+  { grade: "C", min: 60, max: 69, remark: "Credit" },
+  { grade: "D", min: 50, max: 59, remark: "Pass" },
+  { grade: "E", min: 40, max: 49, remark: "Poor" },
+  { grade: "F", min: 0, max: 39, remark: "Fail" },
+] as const;
+
+export type Grade = (typeof GRADE_BANDS)[number]["grade"];
+
+export function gradeBandFor(total: number) {
+  return GRADE_BANDS.find((band) => total >= band.min) ?? GRADE_BANDS.at(-1)!;
+}
+
+export function gradeDistribution(totals: number[]) {
+  return GRADE_BANDS.map(({ grade, min, max }) => ({
+    grade,
+    min,
+    max,
+    count: totals.filter((total) => gradeBandFor(total).grade === grade).length,
+  }));
+}
 
 export function computeGrade(total: number): { grade: string; remark: string } {
-  if (total >= 90) return { grade: "A", remark: "Excellent" };
-  if (total >= 70) return { grade: "B", remark: "Very Good" };
-  if (total >= 60) return { grade: "C", remark: "Credit" };
-  if (total >= 50) return { grade: "D", remark: "Pass" };
-  if (total >= 40) return { grade: "E", remark: "Poor" };
-  return { grade: "F", remark: "Fail" };
+  const { grade, remark } = gradeBandFor(total);
+  return { grade, remark };
 }
 
 // ─── Select options (0.5-step increments) ────────────────────────────────────

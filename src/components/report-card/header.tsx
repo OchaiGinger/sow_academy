@@ -1,6 +1,16 @@
 // components/report-card/header.tsx
 import { MapPin, Phone, Globe, Award } from "lucide-react";
 import type { ReportSchool, ReportStudent } from "./report-card-types";
+import { gradeBandFor, type Grade } from "@/utils/score-utils";
+
+const GRADE_COLORS: Record<Grade, string> = {
+  A: "text-emerald-600",
+  B: "text-blue-600",
+  C: "text-amber-600",
+  D: "text-orange-600",
+  E: "text-orange-700",
+  F: "text-red-600",
+};
 
 export const ReportHeader = ({
   school,
@@ -10,27 +20,8 @@ export const ReportHeader = ({
   student: ReportStudent;
 }) => {
   const average = student?.average ?? 0;
-  const grade =
-    average >= 75
-      ? "A"
-      : average >= 65
-        ? "B"
-        : average >= 55
-          ? "C"
-          : average >= 45
-            ? "D"
-            : "F";
-
-  const gradeColor =
-    average >= 75
-      ? "text-emerald-600"
-      : average >= 65
-        ? "text-blue-600"
-        : average >= 55
-          ? "text-amber-600"
-          : average >= 45
-            ? "text-orange-600"
-            : "text-red-600";
+  const { grade } = gradeBandFor(average);
+  const gradeColor = GRADE_COLORS[grade];
 
   return (
     <div className="shrink-0 border-b border-slate-200 bg-white print:border-slate-300">

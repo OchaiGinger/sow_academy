@@ -10,21 +10,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { PrintButton } from "../../_components/print-button";
 import { verifyResultAccessToken } from "@/lib/result-access";
-
-// ─── Grade helpers ────────────────────────────────────────────────────────────
-
-const GRADE_SCALE = [
-  { min: 75, grade: "A", remark: "Excellent" },
-  { min: 65, grade: "B", remark: "Very Good" },
-  { min: 55, grade: "C", remark: "Good" },
-  { min: 45, grade: "D", remark: "Fair" },
-  { min: 40, grade: "E", remark: "Pass" },
-  { min: 0, grade: "F", remark: "Fail" },
-] as const;
-
-function resolveGrade(total: number) {
-  return GRADE_SCALE.find((g) => total >= g.min) ?? GRADE_SCALE.at(-1)!;
-}
+import { gradeBandFor } from "@/utils/score-utils";
 
 function normaliseBehaviour(raw: string | null | undefined): string {
   if (!raw) return "—";
@@ -187,7 +173,7 @@ export default async function StudentResultCardPage({
         caTotal: (score?.assignment1 ?? 0) + (score?.assignment2 ?? 0) + (score?.test1 ?? 0) + (score?.test2 ?? 0) + (score?.test3 ?? 0),
         exam: score?.exam ?? 0,
         total: raw,
-        grade: score?.grade ?? resolveGrade(raw).grade,
+        grade: gradeBandFor(raw).grade,
       };
     }),
 

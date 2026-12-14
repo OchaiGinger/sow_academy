@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false
+  },
+  "include": [
+    "next-env.d.ts",
+    "worker-configuration.d.ts",
+    "src/utils/score-utils.ts",
+    "src/lib/score-utils.ts",
+    "src/app/actions/form-master-actions.ts",
+    "src/app/(dashboard)/student/results/[termId]/page.tsx",
+    "src/app/(dashboard)/student/results/page.tsx",
+    "src/app/(dashboard)/teacher/scores/[classSubjectId]/_components/result-sheet-preview.tsx",
+    "src/app/(dashboard)/teacher/scores/[classSubjectId]/_components/score-entry-table.tsx",
+    "src/app/(dashboard)/teacher/scores/[classSubjectId]/_components/score-page-client.tsx",
+    "src/components/report-card/academic-record.tsx",
+    "src/components/report-card/header.tsx"
+  ]
+}

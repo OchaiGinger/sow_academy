@@ -1,10 +1,7 @@
+import { computeGrade } from "@/utils/score-utils";
+
 export function calculateGrade(total: number): { grade: string; remark: string } {
-  if (total >= 90) return { grade: "A", remark: "Excellent" };
-  if (total >= 70) return { grade: "B", remark: "Very Good" };
-  if (total >= 60) return { grade: "C", remark: "Credit" };
-  if (total >= 50) return { grade: "D", remark: "Pass" };
-  if (total >= 40) return { grade: "E", remark: "Poor" };
-  return { grade: "F", remark: "Fail" };
+  return computeGrade(total);
 }
 
 export function calculateTotal(scores: {

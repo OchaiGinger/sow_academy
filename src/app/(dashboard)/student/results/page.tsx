@@ -15,50 +15,20 @@ import {
   BookOpen,
 } from "lucide-react";
 import { ResultUnlockButton } from "../_components/result-unblock-button";
+import { gradeBandFor, type Grade } from "@/utils/score-utils";
 
-// ─── Grade helpers ────────────────────────────────────────────────────────────
-
-const GRADE_SCALE = [
-  {
-    min: 75,
-    grade: "A",
-    label: "Excellent",
-    color: "text-emerald-400 bg-emerald-950/60 border-emerald-800",
-  },
-  {
-    min: 65,
-    grade: "B",
-    label: "Very Good",
-    color: "text-blue-400 bg-blue-950/60 border-blue-800",
-  },
-  {
-    min: 55,
-    grade: "C",
-    label: "Good",
-    color: "text-sky-400 bg-sky-950/60 border-sky-800",
-  },
-  {
-    min: 45,
-    grade: "D",
-    label: "Fair",
-    color: "text-amber-400 bg-amber-950/60 border-amber-800",
-  },
-  {
-    min: 40,
-    grade: "E",
-    label: "Pass",
-    color: "text-orange-400 bg-orange-950/60 border-orange-800",
-  },
-  {
-    min: 0,
-    grade: "F",
-    label: "Fail",
-    color: "text-red-400 bg-red-950/60 border-red-800",
-  },
-] as const;
+const GRADE_COLORS: Record<Grade, string> = {
+  A: "text-emerald-400 bg-emerald-950/60 border-emerald-800",
+  B: "text-blue-400 bg-blue-950/60 border-blue-800",
+  C: "text-sky-400 bg-sky-950/60 border-sky-800",
+  D: "text-amber-400 bg-amber-950/60 border-amber-800",
+  E: "text-orange-400 bg-orange-950/60 border-orange-800",
+  F: "text-red-400 bg-red-950/60 border-red-800",
+};
 
 function resolveGrade(avg: number) {
-  return GRADE_SCALE.find((g) => avg >= g.min) ?? GRADE_SCALE.at(-1)!;
+  const band = gradeBandFor(avg);
+  return { ...band, label: band.remark, color: GRADE_COLORS[band.grade] };
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -157,14 +127,14 @@ export default async function StudentResultsPage() {
           label="Overall Average"
           value={overallAvg > 0 ? `${overallAvg.toFixed(1)}%` : "—"}
           sub={overallAvg > 0 ? resolveGrade(overallAvg).label : "no data"}
-          accent={overallAvg >= 65}
+          accent={overallAvg >= 70}
         />
         <SummaryCard
           icon={<TrendingUp className="w-4 h-4" />}
           label="Best Average"
           value={bestAvg > 0 ? `${bestAvg.toFixed(1)}%` : "—"}
           sub={bestAvg > 0 ? resolveGrade(bestAvg).label : "no data"}
-          accent={bestAvg >= 65}
+          accent={bestAvg >= 70}
         />
         <SummaryCard
           icon={<Award className="w-4 h-4" />}

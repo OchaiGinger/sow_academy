@@ -61,6 +61,7 @@ export function ScorePageClient({
         test3: sc?.test3 ?? 0,
         exam: sc?.exam ?? 0,
         dirty: false,
+        hasSavedScore: Boolean(sc),
       };
     }),
   );

@@ -3,6 +3,7 @@
 
 import { db } from "@/lib/prisma";
 import { formMasterSchema } from "@/lib/zodSchemas";
+import { computeGrade } from "@/utils/score-utils";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -152,7 +153,18 @@ export async function getFormMasterClassData(userId: string, requestedClassId?: 
         !score.classSubject.isElective ||
         score.classSubject.studentEnrollments.some((enrollment) => enrollment.studentId === student.id),
       );
-      const totalSum = termScores.reduce((acc, s) => acc + (s.total ?? 0), 0);
+      const totalSum = termScores.reduce(
+        (acc, s) =>
+          acc +
+          (s.total ??
+            s.assignment1 +
+              s.assignment2 +
+              s.test1 +
+              s.test2 +
+              s.test3 +
+              s.exam),
+        0,
+      );
       const avg = termScores.length > 0 ? totalSum / termScores.length : 0;
 
       const termResult = student.termResults[0] ?? null;
@@ -173,24 +185,34 @@ export async function getFormMasterClassData(userId: string, requestedClassId?: 
         conduct: termResult?.conduct ?? "",
         fmRemark: termResult?.fmRemark ?? "",
 
-        subjects: termScores.map((s) => ({
-          name: s.classSubject.subject.name,
-          a1: s.assignment1 ?? 0,
-          a2: s.assignment2 ?? 0,
-          t1: s.test1 ?? 0,
-          t2: s.test2 ?? 0,
-          t3: s.test3 ?? 0,
-          caTotal:
-            (s.assignment1 ?? 0) +
-            (s.assignment2 ?? 0) +
-            (s.test1 ?? 0) +
-            (s.test2 ?? 0) +
-            (s.test3 ?? 0),
-          exam: s.exam ?? 0,
-          total: s.total ?? 0,
-          grade: s.grade ?? "-",
-          remark: s.remark ?? "-",
-        })),
+        subjects: termScores.map((s) => {
+          const total =
+            s.total ??
+            s.assignment1 +
+              s.assignment2 +
+              s.test1 +
+              s.test2 +
+              s.test3 +
+              s.exam;
+          return {
+            name: s.classSubject.subject.name,
+            a1: s.assignment1 ?? 0,
+            a2: s.assignment2 ?? 0,
+            t1: s.test1 ?? 0,
+            t2: s.test2 ?? 0,
+            t3: s.test3 ?? 0,
+            caTotal:
+              (s.assignment1 ?? 0) +
+              (s.assignment2 ?? 0) +
+              (s.test1 ?? 0) +
+              (s.test2 ?? 0) +
+              (s.test3 ?? 0),
+            exam: s.exam ?? 0,
+            total,
+            grade: computeGrade(total).grade,
+            remark: s.remark ?? "-",
+          };
+        }),
 
         totalScore: totalSum,
         average: avg,
