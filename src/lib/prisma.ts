@@ -2,39 +2,32 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-type HyperdriveBinding = {
-  connectionString: string;
-};
-
-type CloudflareEnvWithHyperdrive = CloudflareEnv & {
-  HYPERDRIVE?: HyperdriveBinding;
-};
-
 const isProductionBuild = process.env.NEXT_PHASE === "phase-production-build";
+const isWorkerRuntime =
+  process.env.NODE_ENV === "production" && !isProductionBuild;
+const localRequestScope = {};
+const prismaClientsByRequest = new WeakMap<object, PrismaClient>();
 
-const getDatabaseConnection = () => {
-  if (process.env.NODE_ENV === "production" && !isProductionBuild) {
-    const { env } = getCloudflareContext();
-    const connectionString = (env as CloudflareEnvWithHyperdrive).HYPERDRIVE
-      ?.connectionString;
-
-    if (!connectionString) {
-      throw new Error("The HYPERDRIVE binding is required in the Worker runtime.");
-    }
-
-    return { connectionString, useHyperdrive: true };
+const getRuntimeContext = () => {
+  if (isWorkerRuntime) {
+    const { env, ctx } = getCloudflareContext();
+    return {
+      scope: ctx,
+      connectionString: (env as Cloudflare.Env).HYPERDRIVE?.connectionString,
+      useHyperdrive: true,
+    };
   }
 
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error("DATABASE_URL is required for local development and builds.");
-  }
-
-  return { connectionString, useHyperdrive: false };
+  return {
+    scope: localRequestScope,
+    connectionString: undefined,
+    useHyperdrive: false,
+  };
 };
 
-const createPrismaClient = () => {
-  const { connectionString, useHyperdrive } = getDatabaseConnection();
+export const getPrismaRequestScope = () => getRuntimeContext().scope;
+
+const createPrismaClient = (connectionString: string, useHyperdrive: boolean) => {
   const ca = useHyperdrive ? undefined : process.env.DATABASE_CA_CERT;
   let adapter: PrismaPg;
   if (ca) {
@@ -44,9 +37,14 @@ const createPrismaClient = () => {
       connectionString: url.toString(),
       ssl: { ca },
       max: 1,
+      idleTimeoutMillis: 1000,
     });
   } else {
-    adapter = new PrismaPg({ connectionString, max: 1 });
+    adapter = new PrismaPg({
+      connectionString,
+      max: 1,
+      idleTimeoutMillis: 1000,
+    });
   }
 
   const client = new PrismaClient({
@@ -62,16 +60,32 @@ const createPrismaClient = () => {
   return client;
 };
 
-const globalForPrisma = globalThis as typeof globalThis & {
-  __sowAcademyPrisma?: PrismaClient;
-};
+export function getPrisma() {
+  const runtime = getRuntimeContext();
+  const cached = prismaClientsByRequest.get(runtime.scope);
+  if (cached) return cached;
 
-const getPrismaClient = () =>
-  (globalForPrisma.__sowAcademyPrisma ??= createPrismaClient());
+  if (runtime.useHyperdrive && !runtime.connectionString) {
+    throw new Error("The HYPERDRIVE binding is required in the Worker runtime.");
+  }
+
+  const connectionString = runtime.connectionString ?? process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error(
+      runtime.useHyperdrive
+        ? "The HYPERDRIVE binding is required in the Worker runtime."
+        : "DATABASE_URL is required for local development and builds.",
+    );
+  }
+
+  const client = createPrismaClient(connectionString, runtime.useHyperdrive);
+  prismaClientsByRequest.set(runtime.scope, client);
+  return client;
+}
 
 export const db = new Proxy({} as PrismaClient, {
   get(_target, property) {
-    const client = getPrismaClient();
+    const client = getPrisma();
     const value = Reflect.get(client, property, client);
     return typeof value === "function" ? value.bind(client) : value;
   },

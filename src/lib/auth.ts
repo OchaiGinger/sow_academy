@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { db } from "@/lib/prisma";
+import { db, getPrismaRequestScope } from "@/lib/prisma";
 import { getAppUrl } from "@/lib/app-url";
 
 const baseURL = getAppUrl();
@@ -47,11 +47,17 @@ const createAuth = () =>
 
 type Auth = ReturnType<typeof createAuth>;
 
-const globalForAuth = globalThis as typeof globalThis & {
-  __sowAcademyAuth?: Auth;
-};
+const authByRequest = new WeakMap<object, Auth>();
 
-export const getAuth = () => (globalForAuth.__sowAcademyAuth ??= createAuth());
+export const getAuth = () => {
+  const scope = getPrismaRequestScope();
+  const cached = authByRequest.get(scope);
+  if (cached) return cached;
+
+  const instance = createAuth();
+  authByRequest.set(scope, instance);
+  return instance;
+};
 
 export const auth = new Proxy({} as Auth, {
   get(_target, property) {
