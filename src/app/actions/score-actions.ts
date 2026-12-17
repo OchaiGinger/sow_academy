@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { ScoreInputSchema, type ScoreInput } from "@/lib/zodSchemas";
+import { invalidateTermResultPdfs } from "@/lib/result-pdf-r2";
 
 const ScoreBatchInputSchema = ScoreInputSchema.array().min(1);
 
@@ -173,34 +174,49 @@ export async function upsertScores(rawInputs: unknown) {
     }
   }
 
+  const scoreFields = [
+    "assignment1",
+    "assignment2",
+    "test1",
+    "test2",
+    "test3",
+    "exam",
+  ] as const;
+  const previousScores = await db.score.findMany({
+    where: {
+      studentId: { in: studentIds },
+      classSubjectId,
+      termId,
+    },
+    select: {
+      studentId: true,
+      assignment1: true,
+      assignment2: true,
+      test1: true,
+      test2: true,
+      test3: true,
+      exam: true,
+    },
+  });
+  const previousByStudent = new Map(
+    previousScores.map((score) => [score.studentId, score]),
+  );
+  const changedStudentIds = inputs
+    .filter((input) => {
+      const previous = previousByStudent.get(input.studentId);
+      return scoreFields.some(
+        (field) => input[field] !== (previous?.[field] ?? 0),
+      );
+    })
+    .map((input) => input.studentId);
+
   if (!isAdmin) {
-    const [openWindows, previousScores] = await Promise.all([
-      db.scoreWindow.findMany({
-        where: { termId, isOpen: true },
-        select: { component: true },
-      }),
-      db.score.findMany({
-        where: {
-          studentId: { in: studentIds },
-          classSubjectId,
-          termId,
-        },
-        select: {
-          studentId: true,
-          assignment1: true,
-          assignment2: true,
-          test1: true,
-          test2: true,
-          test3: true,
-          exam: true,
-        },
-      }),
-    ]);
+    const openWindows = await db.scoreWindow.findMany({
+      where: { termId, isOpen: true },
+      select: { component: true },
+    });
 
     const openComponents = new Set(openWindows.map((window) => window.component));
-    const previousByStudent = new Map(
-      previousScores.map((score) => [score.studentId, score]),
-    );
     const components = [
       ["ASSIGNMENT1", "assignment1"],
       ["ASSIGNMENT2", "assignment2"],
@@ -223,8 +239,8 @@ export async function upsertScores(rawInputs: unknown) {
     }
   }
 
-  await db.$transaction(
-    inputs.map((input) => {
+  await db.$transaction(async (tx) => {
+    await Promise.all(inputs.map((input) => {
       const total =
         input.assignment1 +
         input.assignment2 +
@@ -245,7 +261,7 @@ export async function upsertScores(rawInputs: unknown) {
         remark,
       };
 
-      return db.score.upsert({
+      return tx.score.upsert({
         where: {
           studentId_classSubjectId_termId: {
             studentId: input.studentId,
@@ -262,9 +278,35 @@ export async function upsertScores(rawInputs: unknown) {
         },
         select: { id: true },
       });
-    }),
-  );
+    }));
+
+    if (changedStudentIds.length > 0) {
+      await tx.termResult.updateMany({
+        where: {
+          termId,
+          studentId: { in: changedStudentIds },
+          OR: [{ isApproved: true }, { isStamped: true }],
+        },
+        data: {
+          isApproved: false,
+          approvedBy: null,
+          signatureData: null,
+          isStamped: false,
+          stampedBy: null,
+          stampedAt: null,
+          schoolSealUrl: null,
+        },
+      });
+      await invalidateTermResultPdfs(termId);
+    }
+  });
 
   // Revalidate so router.refresh() gets fresh data immediately
   revalidatePath(`/teacher/scores/${classSubjectId}`);
+  if (changedStudentIds.length > 0) {
+    revalidatePath("/form-master/results");
+    revalidatePath("/principal/stamping");
+    revalidatePath("/student");
+    revalidatePath("/student/results");
+  }
 }

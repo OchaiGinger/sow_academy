@@ -4,6 +4,7 @@ import { db } from "@/lib/prisma";
 import { revalidatePath, updateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { requireUserRole } from "@/lib/server-access";
+import { invalidateAllResultPdfs } from "@/lib/result-pdf-r2";
 
 export async function upsertClass(data: {
   id?: string;
@@ -14,11 +15,14 @@ export async function upsertClass(data: {
   await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
     if (data.id) {
-      await db.class.update({
-        where: { id: data.id },
-        data: { name: data.name, level: data.level, arm: data.arm },
-        select: { id: true },
-      });
+      await db.$transaction([
+        db.class.update({
+          where: { id: data.id },
+          data: { name: data.name, level: data.level, arm: data.arm },
+          select: { id: true },
+        }),
+      ]);
+      await invalidateAllResultPdfs();
     } else {
       await db.class.create({
         data: { name: data.name, level: data.level, arm: data.arm },

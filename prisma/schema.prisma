@@ -315,7 +315,6 @@ model Assessment {
 
   @@unique([studentId, termId])
 }
-
 // ─── Payment & Access Control ─────────────────────────────────────────────────
 
 model Payment {

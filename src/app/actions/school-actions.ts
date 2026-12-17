@@ -4,6 +4,7 @@ import { db } from "@/lib/prisma";
 import { revalidatePath, updateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { requireUserRole } from "@/lib/server-access";
+import { invalidateAllResultPdfs } from "@/lib/result-pdf-r2";
 
 export type School = {
   id: string;
@@ -58,11 +59,14 @@ export async function updateSchool(id: string, data: {
 }) {
   await requireUserRole(["SUPER_ADMIN"]);
   try {
-    const school = await db.school.update({
-      where: { id },
-      data,
-      select: { id: true },
-    });
+    const [school] = await db.$transaction([
+      db.school.update({
+        where: { id },
+        data,
+        select: { id: true },
+      }),
+    ]);
+    await invalidateAllResultPdfs();
     revalidatePath("/super-admin");
     revalidatePath("/admin/settings");
     revalidatePath("/admin/id-cards");
@@ -77,7 +81,10 @@ export async function updateSchool(id: string, data: {
 export async function deleteSchool(id: string) {
   await requireUserRole(["SUPER_ADMIN"]);
   try {
-    await db.school.delete({ where: { id } });
+    await db.$transaction([
+      db.school.delete({ where: { id } }),
+    ]);
+    await invalidateAllResultPdfs();
     revalidatePath("/super-admin");
     revalidatePath("/student");
     updateTag(CACHE_TAGS.schoolBranding);

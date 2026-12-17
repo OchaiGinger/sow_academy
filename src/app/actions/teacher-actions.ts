@@ -7,6 +7,7 @@ import { hashPassword } from "better-auth/crypto";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { sendMail, splitName } from "@/lib/novu";
+import { invalidateTermResultPdfs } from "@/lib/result-pdf-r2";
 
 /**
  * A class-subject may only be allocated if it is unassigned, or already held by
@@ -310,7 +311,7 @@ export async function togglePrincipalRole(
     });
     revalidatePath("/admin/teachers");
     return { success: true };
-  } catch (error) {
+  } catch {
     return { success: false, error: "Failed to update role." };
   }
 }
@@ -325,19 +326,22 @@ export async function principalBulkStamp(classId: string, termId: string) {
     };
   }
 
-  await db.termResult.updateMany({
-    where: {
-      student: {
-        classId,
+  await db.$transaction(async (tx) => {
+    const stamped = await tx.termResult.updateMany({
+      where: {
+        student: { classId },
+        termId,
+        isApproved: true,
       },
-      termId,
-      isApproved: true,
-    },
-    data: {
-      isStamped: true,
-      stampedBy: session.user.id,
-      stampedAt: new Date(),
-    },
+      data: {
+        isStamped: true,
+        stampedBy: session.user.id,
+        stampedAt: new Date(),
+      },
+    });
+    if (stamped.count > 0) {
+      await invalidateTermResultPdfs(termId);
+    }
   });
 
   revalidatePath("/principal/approvals");

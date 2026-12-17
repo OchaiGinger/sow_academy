@@ -9,6 +9,7 @@ import {
   generateStudentResultCode,
   resultCodesMatch,
 } from "@/lib/result-access";
+import { invalidateTermResultPdfs } from "@/lib/result-pdf-r2";
 
 export async function getStudentReportData(studentId: string) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -110,18 +111,24 @@ export async function bulkStampResults(classId: string, termId: string) {
   }
 
   try {
-    const result = await db.termResult.updateMany({
-      where: {
-        termId,
-        isApproved: true,
-        isStamped: false,
-        student: { classId }, // ✅ classId lives on Student, not TermResult
-      },
-      data: {
-        isStamped: true,
-        stampedBy: session.user.id,
-        stampedAt: new Date(),
-      },
+    const result = await db.$transaction(async (tx) => {
+      const stamped = await tx.termResult.updateMany({
+        where: {
+          termId,
+          isApproved: true,
+          isStamped: false,
+          student: { classId },
+        },
+        data: {
+          isStamped: true,
+          stampedBy: session.user.id,
+          stampedAt: new Date(),
+        },
+      });
+      if (stamped.count > 0) {
+        await invalidateTermResultPdfs(termId);
+      }
+      return stamped;
     });
 
     revalidatePath("/principal/stamping");

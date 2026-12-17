@@ -2,6 +2,7 @@ import { db } from "@/lib/prisma";
 import { PasswordRow } from "./_components/password-row";
 import { ResultAccessCards } from "./_components/result-access-cards";
 import { generateStudentResultCode } from "@/lib/result-access";
+import { DownloadFinalResultsButton } from "./_components/download-final-results-button";
 
 type ClassWithPassword = {
   id: string;
@@ -63,6 +64,12 @@ export default async function AdminCardPasswordsPage() {
         Each student enters their permanent serial number followed immediately
         by this class password to unlock their result.
       </p>
+      <div className="mb-6">
+        <DownloadFinalResultsButton termId={activeTerm.id} />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Downloads one PDF containing results that have been approved and stamped.
+        </p>
+      </div>
       <div className="border rounded-lg">
         <table className="w-full text-left">
           <thead className="bg-muted">

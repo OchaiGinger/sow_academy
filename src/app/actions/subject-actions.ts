@@ -6,10 +6,25 @@ import { revalidatePath, updateTag } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { CACHE_TAGS } from "@/lib/cache-tags";
+import { invalidateAllResultPdfs } from "@/lib/result-pdf-r2";
 
 function isJuniorSecondary(name: string, level: string) {
   return /^(?:JSS|JUNIOR(?:\s+SECONDARY)?)\s*[-_]?\s*[1-3](?:\s*[A-Z])?$/i.test(level.trim()) ||
     /^(?:JSS|JUNIOR(?:\s+SECONDARY)?)\s*[-_]?\s*[1-3](?:\s*[A-Z])?$/i.test(name.trim());
+}
+
+function canElectWithRecordedScores(subjectName: string, className: string, level: string) {
+  const isSeniorSecondaryOne =
+    /^(?:SS|SENIOR(?:\s+SECONDARY)?)\s*[-_]?\s*1(?:\s*[A-Z])?$/i.test(level.trim()) ||
+    /^(?:SS|SENIOR(?:\s+SECONDARY)?)\s*[-_]?\s*1(?:\s*[A-Z])?$/i.test(className.trim());
+  const eligibleSubjects = new Set([
+    "economic",
+    "economics",
+    "geography",
+    "agricultural sciences",
+    "food and nutrition",
+  ]);
+  return isSeniorSecondaryOne && eligibleSubjects.has(subjectName.trim().toLowerCase());
 }
 
 export async function upsertSubject(rawInput: unknown) {
@@ -92,7 +107,10 @@ export async function upsertSubject(rawInput: unknown) {
             const scoreCount = await tx.score.count({
               where: { classSubjectId: existingOffering.id },
             });
-            if (scoreCount > 0) {
+            if (
+              scoreCount > 0 &&
+              !(isElective && canElectWithRecordedScores(subject.name, classRecord?.name ?? "", classRecord?.level ?? ""))
+            ) {
               throw new Error("Cannot change a required subject to elective (or vice versa) after scores have been recorded.");
             }
           }
@@ -112,6 +130,7 @@ export async function upsertSubject(rawInput: unknown) {
         }
       }
 
+      await invalidateAllResultPdfs();
       return subject;
     });
 
@@ -149,7 +168,10 @@ export async function deleteSubject(id: string) {
       };
     }
 
-    await db.subject.delete({ where: { id } });
+    await db.$transaction([
+      db.subject.delete({ where: { id } }),
+    ]);
+    await invalidateAllResultPdfs();
     revalidatePath("/admin/subjects");
     revalidatePath("/student");
     updateTag(CACHE_TAGS.studentRecords);

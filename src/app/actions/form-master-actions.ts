@@ -7,6 +7,7 @@ import { computeGrade } from "@/utils/score-utils";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { invalidateTermResultPdfs } from "@/lib/result-pdf-r2";
 
 export async function assignFormMaster(rawInput: unknown) {
   const result = formMasterSchema.safeParse(rawInput);
@@ -450,6 +451,7 @@ export async function saveStudentReport(
       },
     }),
   ]);
+  await invalidateTermResultPdfs(stats.termId);
 
   revalidatePath("/form-master/results");
   revalidatePath(`/student/results/${stats.termId}`);
@@ -464,14 +466,17 @@ export async function principalStampSingle(studentId: string, termId: string) {
     return { success: false, error: "Only the Principal can apply the seal." };
   }
 
-  await db.termResult.update({
-    where: { studentId_termId: { studentId, termId } },
-    data: {
-      isStamped: true,
-      stampedBy: session.user.id,
-      stampedAt: new Date(),
-    },
-  });
+  await db.$transaction([
+    db.termResult.update({
+      where: { studentId_termId: { studentId, termId } },
+      data: {
+        isStamped: true,
+        stampedBy: session.user.id,
+        stampedAt: new Date(),
+      },
+    }),
+  ]);
+  await invalidateTermResultPdfs(termId);
 
   revalidatePath("/principal/stamping");
   return { success: true };

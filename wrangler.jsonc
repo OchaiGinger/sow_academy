@@ -9,6 +9,12 @@
 		"directory": ".open-next/assets",
 		"binding": "ASSETS"
 	},
+	"r2_buckets": [
+		{
+			"binding": "RESULT_PDFS",
+			"bucket_name": "sow-academy-results"
+		}
+	],
 	"hyperdrive": [
 		{
 			"binding": "HYPERDRIVE",

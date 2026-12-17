@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { createStudentResultSerial } from "@/lib/result-access";
 import { generateStudentAdmissionNo } from "@/lib/student-serial";
 import { CACHE_TAGS } from "@/lib/cache-tags";
+import { invalidateAllResultPdfs } from "@/lib/result-pdf-r2";
 
 export async function createStudent(rawInput: unknown) {
   const result = studentSchema.safeParse(rawInput);
@@ -137,7 +138,10 @@ export async function deleteStudent(id: string) {
 
     // Removing only the Student row would leave the User (and its credential
     // Account) behind, which permanently blocks re-using that email address.
-    await db.user.delete({ where: { id: student.userId } });
+    await db.$transaction([
+      db.user.delete({ where: { id: student.userId } }),
+    ]);
+    await invalidateAllResultPdfs();
 
     revalidatePath("/admin/students");
     revalidatePath("/admin/id-cards");
@@ -194,9 +198,12 @@ export async function updateStudent(studentId: string, rawInput: unknown) {
         },
       }),
     ]);
+    await invalidateAllResultPdfs();
 
     revalidatePath("/admin/students");
     revalidatePath("/admin/id-cards");
+    revalidatePath("/teacher/scores");
+    revalidatePath("/teacher/scores/[classSubjectId]", "page");
     updateTag(CACHE_TAGS.studentRecords);
     return { success: true, message: "Student record updated successfully." };
   } catch (error: unknown) {

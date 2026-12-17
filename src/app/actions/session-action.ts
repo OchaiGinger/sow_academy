@@ -5,6 +5,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { TermName } from "@prisma/client";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { requireUserRole } from "@/lib/server-access";
+import { invalidateAllResultPdfs, invalidateTermResultPdfs } from "@/lib/result-pdf-r2";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -70,11 +71,14 @@ export async function createSession(name: string) {
 export async function updateSession(id: string, name: string) {
   await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
-    await db.academicSession.update({
-      where: { id },
-      data: { name },
-      select: { id: true },
-    });
+    await db.$transaction([
+      db.academicSession.update({
+        where: { id },
+        data: { name },
+        select: { id: true },
+      }),
+    ]);
+    await invalidateAllResultPdfs();
     revalidatePath("/admin/sessions");
     revalidatePath("/student");
     updateTag(CACHE_TAGS.currentTerm);
@@ -145,16 +149,19 @@ export async function createTerm(sessionId: string, data: TermFormData) {
 export async function updateTerm(id: string, data: TermFormData) {
   await requireUserRole(["ADMIN", "SUPER_ADMIN"]);
   try {
-    await db.term.update({
-      where: { id },
-      data: {
-        name: data.name,
-        startDate: data.startDate ? new Date(data.startDate) : null,
-        endDate: data.endDate ? new Date(data.endDate) : null,
-        nextTermDate: data.nextTermDate ? new Date(data.nextTermDate) : null,
-      },
-      select: { id: true },
-    });
+    await db.$transaction([
+      db.term.update({
+        where: { id },
+        data: {
+          name: data.name,
+          startDate: data.startDate ? new Date(data.startDate) : null,
+          endDate: data.endDate ? new Date(data.endDate) : null,
+          nextTermDate: data.nextTermDate ? new Date(data.nextTermDate) : null,
+        },
+        select: { id: true },
+      }),
+    ]);
+    await invalidateTermResultPdfs(id);
     revalidatePath("/admin/sessions");
     revalidatePath("/student");
     updateTag(CACHE_TAGS.currentTerm);

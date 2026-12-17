@@ -3,8 +3,7 @@ import { StatsCard } from "@/components/shared/stats-card";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Unlock, Lock, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { generateStudentResultCode } from "@/lib/result-access";
@@ -14,6 +13,8 @@ import {
   getCachedSchoolBranding,
 } from "@/lib/cached-queries";
 import { CARD_CSS, IdCard } from "@/components/id-cards/id-card";
+import { db } from "@/lib/prisma";
+import { ResultAccessModal } from "./_components/result-access-modal";
 
 export default async function StudentDashboard() {
   const session = await auth.api.getSession({
@@ -33,6 +34,12 @@ export default async function StudentDashboard() {
   ]);
 
   const isReleased = !!activeTerm?.cardPassword.length;
+  const termResult = isReleased && activeTerm
+    ? await db.termResult.findUnique({
+        where: { studentId_termId: { studentId: student.id, termId: activeTerm.id } },
+        select: { isApproved: true, isStamped: true },
+      })
+    : null;
   const personalResultCode = isReleased && activeTerm
     ? generateStudentResultCode(
         activeTerm.cardPassword[0].password,
@@ -161,46 +168,18 @@ export default async function StudentDashboard() {
           </div>
 
           <div className="flex flex-col items-center justify-center py-6 md:py-10 space-y-4 text-center">
-            <div className="w-14 h-14 md:w-16 md:h-16 rounded-full bg-bg-elevated flex items-center justify-center border border-border-default mb-2">
-              {!isReleased ? (
-                <Lock className="w-6 h-6 md:w-8 md:h-8 text-text-tertiary" />
-              ) : (
-                <Unlock className="w-6 h-6 md:w-8 md:h-8 text-primary" />
-              )}
-            </div>
-
-            <div className="space-y-1 max-w-xs">
-              <p className="text-text-primary font-bold text-base md:text-lg">
-                {isReleased ? "Unlock Result Card" : "Results Not Ready"}
-              </p>
-              <p className="text-text-secondary text-[11px] md:text-xs leading-relaxed">
-                {isReleased
-                  ? "Enter the 6-digit clearance code provided by your Form Master."
-                  : "The administration is currently finalizing the broadsheet. Please check back later."}
-              </p>
-            </div>
-
-            <div className="w-full max-w-xs space-y-3 pt-4">
-              {isReleased ? (
-                <>
-                  <input
-                    type="text"
-                    placeholder="ENTER CODE"
-                    className="w-full p-3 bg-bg-input border border-border-default text-center font-mono font-bold tracking-widest uppercase text-sm rounded-sm focus:ring-1 focus:ring-primary outline-none"
-                  />
-                  <Button className="w-full bg-primary text-white font-black uppercase tracking-tighter py-6">
-                    View Official Result
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  disabled
-                  className="w-full font-bold opacity-50 cursor-not-allowed py-6"
-                >
-                  Access Restricted
-                </Button>
-              )}
-            </div>
+            <p className="max-w-xs text-xs leading-relaxed text-text-secondary">
+              {isReleased
+                ? "Your personal code is ready. Download the result PDF here after it has been approved and stamped."
+                : "The administration is finalizing results. Check back when the class result password is available."}
+            </p>
+            <ResultAccessModal
+              classId={student.classId}
+              termId={activeTerm?.id ?? null}
+              termLabel={activeTerm ? `${activeTerm.name} · ${activeTerm.session.name}` : "Student results"}
+              resultCode={personalResultCode}
+              isFinalized={!!termResult?.isApproved && !!termResult.isStamped}
+            />
           </div>
         </div>
 

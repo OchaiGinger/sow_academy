@@ -158,6 +158,9 @@ export function ClassResultTable({
       </section>
 
       <ReportCardModal
+        key={modalStudent
+          ? `${modalStudent.studentId}-${modalStudent.isApproved}-${modalStudent.isStamped}-${modalStudent.punctuality}-${modalStudent.neatness}-${modalStudent.conduct}-${modalStudent.attendance}-${modalStudent.fmRemark}`
+          : "closed"}
         student={modalStudent}
         school={school}
         termId={termId}

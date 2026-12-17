@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { useReactToPrint } from "react-to-print";
 import {
   Dialog,
@@ -71,6 +71,11 @@ type CommentSelections = {
   combined: string;
 };
 
+type ParsedRemark = {
+  selections: CommentSelections;
+  additionalRemarks: string[];
+};
+
 const emptyCommentSelections: CommentSelections = {
   affective: "",
   psychomotor: "",
@@ -83,8 +88,9 @@ function getCommentOptions(
   return commentOptions[domain];
 }
 
-function parseCommentSelections(remark: string): CommentSelections {
+function parseCommentSelections(remark: string): ParsedRemark {
   const selections = { ...emptyCommentSelections };
+  const additionalRemarks: string[] = [];
   const comments = remark.split("\n").map((comment) => comment.trim()).filter(Boolean);
 
   for (const comment of comments) {
@@ -99,14 +105,17 @@ function parseCommentSelections(remark: string): CommentSelections {
       }
       if (matched) break;
     }
-    if (!matched) return { ...emptyCommentSelections };
+    if (!matched) additionalRemarks.push(comment);
   }
 
-  return selections;
+  return { selections, additionalRemarks };
 }
 
-function buildRemark(selections: CommentSelections) {
-  return [selections.affective, selections.psychomotor, selections.combined]
+function buildRemark(
+  selections: CommentSelections,
+  additionalRemarks: string[],
+) {
+  return [...additionalRemarks, selections.affective, selections.psychomotor, selections.combined]
     .filter(Boolean)
     .join("\n");
 }
@@ -132,49 +141,41 @@ export function ReportCardModal({
   onApproved,
   allSubjects,
 }: ReportCardModalProps) {
+  const normalizeRating = (value: string | null | undefined) => {
+    const score = Number(value);
+    return Number.isInteger(score) && score >= 1 && score <= 10 ? String(score) : "5";
+  };
+
+  const initialParsedRemark = parseCommentSelections(student?.fmRemark || "");
   const [loading, setLoading] = useState(false);
-  const [isApproved, setIsApproved] = useState(false);
-  const [isStamped, setIsStamped] = useState(false);
+  const [isApproved, setIsApproved] = useState(() => !!student?.isApproved);
+  const [isStamped, setIsStamped] = useState(() => !!student?.isStamped);
   const [commentSelections, setCommentSelections] = useState<CommentSelections>(
-    emptyCommentSelections,
+    initialParsedRemark.selections,
+  );
+  const [additionalRemarks, setAdditionalRemarks] = useState<string[]>(
+    initialParsedRemark.additionalRemarks,
   );
   const isPrincipal = userRole === "PRINCIPAL";
   const router = useRouter();
   const printRef = useRef<HTMLDivElement>(null);
 
   const [formData, setFormData] = useState({
-    punctuality: "5",
-    neatness: "5",
-    conduct: "5",
-    attendance: "",
-    fmRemark: "",
+    punctuality: normalizeRating(student?.punctuality),
+    neatness: normalizeRating(student?.neatness),
+    conduct: normalizeRating(student?.conduct),
+    attendance: /^\d{1,3}\s*\/\s*\d{1,3}$/.test(student?.attendance || "") ? student?.attendance || "" : "",
+    fmRemark: student?.fmRemark || "",
   });
 
-  const normalizeRating = (value: string | null | undefined) => {
-    const score = Number(value);
-    return Number.isInteger(score) && score >= 1 && score <= 10 ? String(score) : "5";
-  };
-
-  useEffect(() => {
-    if (student && isOpen) {
-      setIsApproved(!!student.isApproved);
-      setIsStamped(!!student.isStamped);
-      setFormData({
-        punctuality: normalizeRating(student.punctuality),
-        neatness: normalizeRating(student.neatness),
-        conduct: normalizeRating(student.conduct),
-        attendance: /^\d{1,3}\s*\/\s*\d{1,3}$/.test(student.attendance || "") ? student.attendance || "" : "",
-        fmRemark: student.fmRemark || "",
-      });
-      setCommentSelections(parseCommentSelections(student.fmRemark || ""));
-    }
-  }, [student, isOpen]);
-
-  const updateCommentSelections = (selections: CommentSelections) => {
+  const updateCommentSelections = (
+    selections: CommentSelections,
+    preservedRemarks = additionalRemarks,
+  ) => {
     setCommentSelections(selections);
     setFormData((previous) => ({
       ...previous,
-      fmRemark: buildRemark(selections),
+      fmRemark: buildRemark(selections, preservedRemarks),
     }));
   };
 
@@ -402,7 +403,10 @@ export function ReportCardModal({
                   <Button
                     type="button"
                     variant="ghost"
-                    onClick={() => updateCommentSelections(emptyCommentSelections)}
+                    onClick={() => {
+                      setAdditionalRemarks([]);
+                      updateCommentSelections(emptyCommentSelections, []);
+                    }}
                     disabled={loading || isStamped}
                     className="h-auto shrink-0 px-2 py-1 text-xs text-black"
                   >
