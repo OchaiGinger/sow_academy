@@ -1,4 +1,15 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+  S3ServiceException,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 type PdfR2Object = {
   body: ReadableStream | ArrayBuffer;
@@ -23,17 +34,63 @@ type PdfR2Bucket = {
   }>;
 };
 
-const isProductionBuild = process.env.NEXT_PHASE === "phase-production-build";
+type R2Storage =
+  | { kind: "worker"; bucket: PdfR2Bucket }
+  | { kind: "s3"; client: S3Client; bucketName: string };
 
-function getBucket(): PdfR2Bucket | null {
+type ResultPdfDownload =
+  | { kind: "stream"; body: ArrayBuffer; fileName: string }
+  | { kind: "redirect"; url: string; fileName: string };
+
+const isProductionBuild = process.env.NEXT_PHASE === "phase-production-build";
+let cachedS3Client: S3Client | null = null;
+
+function getWorkerBucket(): PdfR2Bucket | null {
   if (isProductionBuild) return null;
 
   try {
     const { env } = getCloudflareContext();
-    return ((env as unknown as { RESULT_PDFS?: PdfR2Bucket }).RESULT_PDFS ?? null);
+    return (env as Cloudflare.Env).RESULT_PDFS as PdfR2Bucket;
   } catch {
     return null;
   }
+}
+
+function getStorage(): R2Storage | null {
+  if (isProductionBuild) return null;
+
+  const workerBucket = getWorkerBucket();
+  if (workerBucket) return { kind: "worker", bucket: workerBucket };
+
+  const accountId = process.env.R2_ACCOUNT_ID;
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+  const bucketName = process.env.R2_BUCKET_NAME;
+  const endpoint =
+    process.env.R2_S3_ENDPOINT ||
+    (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : undefined);
+
+  const hasSomeS3Config = [
+    accountId,
+    accessKeyId,
+    secretAccessKey,
+    bucketName,
+  ].some(Boolean);
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucketName || !endpoint) {
+    if (hasSomeS3Config || process.env.NODE_ENV === "production") {
+      throw new Error(
+        "Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME for R2 storage.",
+      );
+    }
+    return null;
+  }
+
+  cachedS3Client ??= new S3Client({
+    region: "auto",
+    endpoint,
+    credentials: { accessKeyId, secretAccessKey },
+  });
+  return { kind: "s3", client: cachedS3Client, bucketName };
 }
 
 export function studentResultPdfKey(termId: string, studentId: string) {
@@ -44,25 +101,77 @@ export function allResultsPdfKey(termId: string) {
   return `results/${encodeURIComponent(termId)}/all.pdf`;
 }
 
-export async function getResultPdf(key: string) {
-  const bucket = getBucket();
-  if (!bucket) {
-    throw new Error("Cloudflare R2 RESULT_PDFS binding is required.");
+function safeFileName(fileName: string) {
+  return fileName.replace(/[\r\n"\\]/g, "_");
+}
+
+export async function getResultPdf(key: string): Promise<ResultPdfDownload | null> {
+  const storage = getStorage();
+  if (!storage) {
+    throw new Error("Cloudflare R2 storage is not configured.");
   }
 
-  const object = await bucket.get(key);
-  if (!object) return null;
+  if (storage.kind === "worker") {
+    const object = await storage.bucket.get(key);
+    if (!object) return null;
+
+    const fileName =
+      object.customMetadata?.fileName ||
+      key.split("/").pop() ||
+      "result.pdf";
+    const body =
+      object.body instanceof ArrayBuffer
+        ? object.body
+        : await new Response(object.body).arrayBuffer();
+
+    return { kind: "stream", body, fileName };
+  }
+
+  let head;
+  try {
+    head = await storage.client.send(
+      new HeadObjectCommand({ Bucket: storage.bucketName, Key: key }),
+    );
+  } catch (error) {
+    if (
+      error instanceof S3ServiceException &&
+      error.$metadata.httpStatusCode === 404
+    ) {
+      return null;
+    }
+    throw error;
+  }
 
   const fileName =
-    object.customMetadata?.fileName ||
-    key.split("/").pop() ||
-    "result.pdf";
-  const arrayBuffer =
-    object.body instanceof ArrayBuffer
-      ? object.body
-      : await new Response(object.body).arrayBuffer();
+    head.Metadata?.filename || key.split("/").pop() || "result.pdf";
+  const url = await getSignedUrl(
+    storage.client,
+    new GetObjectCommand({
+      Bucket: storage.bucketName,
+      Key: key,
+      ResponseContentType: "application/pdf",
+      ResponseContentDisposition: `attachment; filename="${safeFileName(fileName)}"`,
+    }),
+    { expiresIn: 300 },
+  );
+  return { kind: "redirect", url, fileName };
+}
 
-  return { body: arrayBuffer, fileName };
+export function resultPdfDownloadResponse(download: ResultPdfDownload) {
+  if (download.kind === "redirect") {
+    return Response.json(
+      { downloadUrl: download.url },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  return new Response(download.body, {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${safeFileName(download.fileName)}"`,
+      "Cache-Control": "private, no-store",
+    },
+  });
 }
 
 export async function putResultPdf(
@@ -70,28 +179,76 @@ export async function putResultPdf(
   pdf: Uint8Array,
   fileName: string,
 ) {
-  const bucket = getBucket();
-  if (!bucket) {
-    throw new Error("Cloudflare R2 RESULT_PDFS binding is required.");
+  const storage = getStorage();
+  if (!storage) {
+    throw new Error("Cloudflare R2 storage is not configured.");
   }
 
-  await bucket.put(key, pdf, {
-    httpMetadata: { contentType: "application/pdf" },
-    customMetadata: { fileName },
-  });
+  if (storage.kind === "worker") {
+    await storage.bucket.put(key, pdf, {
+      httpMetadata: { contentType: "application/pdf" },
+      customMetadata: { fileName: safeFileName(fileName) },
+    });
+    return;
+  }
+
+  await storage.client.send(
+    new PutObjectCommand({
+      Bucket: storage.bucketName,
+      Key: key,
+      Body: pdf,
+      ContentType: "application/pdf",
+      Metadata: { filename: safeFileName(fileName) },
+    }),
+  );
+}
+
+async function invalidateS3Prefix(
+  client: S3Client,
+  bucketName: string,
+  prefix: string,
+) {
+  let continuationToken: string | undefined;
+
+  do {
+    const page = await client.send(
+      new ListObjectsV2Command({
+        Bucket: bucketName,
+        Prefix: prefix,
+        ContinuationToken: continuationToken,
+      }),
+    );
+    const objects = (page.Contents ?? [])
+      .filter((object) => object.Key)
+      .map((object) => ({ Key: object.Key }));
+
+    if (objects.length) {
+      await client.send(
+        new DeleteObjectsCommand({
+          Bucket: bucketName,
+          Delete: { Objects: objects, Quiet: true },
+        }),
+      );
+    }
+    continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (continuationToken);
 }
 
 export async function invalidateTermResultPdfs(termId: string) {
-  const bucket = getBucket();
-  if (!bucket) return;
+  const storage = getStorage();
+  if (!storage) return;
 
   const prefix = `results/${encodeURIComponent(termId)}/`;
-  let cursor: string | undefined;
+  if (storage.kind === "s3") {
+    await invalidateS3Prefix(storage.client, storage.bucketName, prefix);
+    return;
+  }
 
+  let cursor: string | undefined;
   do {
-    const page = await bucket.list({ prefix, cursor });
+    const page = await storage.bucket.list({ prefix, cursor });
     if (page.objects.length) {
-      await bucket.delete(page.objects.map((object) => object.key));
+      await storage.bucket.delete(page.objects.map((object) => object.key));
     }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
@@ -101,21 +258,33 @@ export async function invalidateStudentResultPdf(
   termId: string,
   studentId: string,
 ) {
-  const bucket = getBucket();
-  if (!bucket) return;
+  const storage = getStorage();
+  if (!storage) return;
 
-  await bucket.delete(studentResultPdfKey(termId, studentId));
+  const key = studentResultPdfKey(termId, studentId);
+  if (storage.kind === "s3") {
+    await storage.client.send(
+      new DeleteObjectCommand({ Bucket: storage.bucketName, Key: key }),
+    );
+    return;
+  }
+  await storage.bucket.delete(key);
 }
 
 export async function invalidateAllResultPdfs() {
-  const bucket = getBucket();
-  if (!bucket) return;
+  const storage = getStorage();
+  if (!storage) return;
+
+  if (storage.kind === "s3") {
+    await invalidateS3Prefix(storage.client, storage.bucketName, "results/");
+    return;
+  }
 
   let cursor: string | undefined;
   do {
-    const page = await bucket.list({ prefix: "results/", cursor });
+    const page = await storage.bucket.list({ prefix: "results/", cursor });
     if (page.objects.length) {
-      await bucket.delete(page.objects.map((object) => object.key));
+      await storage.bucket.delete(page.objects.map((object) => object.key));
     }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);

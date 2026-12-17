@@ -24,6 +24,20 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 For an Aiven PostgreSQL database, set `DATABASE_CA_CERT` in the deployment environment to the complete PEM contents of that service's CA certificate. When this variable is set, the Prisma PostgreSQL adapter uses the certificate and removes `sslmode` from `DATABASE_URL` so it does not override the TLS configuration. Leave it unset for providers that do not require a custom CA certificate.
 
+## Result PDF storage on Render
+
+The app stores generated result PDFs in a private Cloudflare R2 bucket. For Render, add these environment variables to the web service:
+
+```text
+R2_ACCOUNT_ID=<Cloudflare account ID>
+R2_ACCESS_KEY_ID=<R2 S3 access key ID>
+R2_SECRET_ACCESS_KEY=<R2 S3 secret access key>
+R2_BUCKET_NAME=sow-academy-results
+R2_S3_ENDPOINT=https://<Cloudflare account ID>.r2.cloudflarestorage.com
+```
+
+Create the keys under **R2 Object Storage → Manage R2 API Tokens** with Object Read & Write permissions, scoped to the results bucket. Use the S3 Access Key ID and Secret Access Key from that page, not a general Cloudflare API token. Keep the bucket private and keep the secret only in Render's environment settings. Render serves short-lived signed R2 download links after checking the user's access.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

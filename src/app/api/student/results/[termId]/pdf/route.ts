@@ -7,6 +7,7 @@ import { renderResultsPdf } from "@/lib/result-pdf";
 import {
   getResultPdf,
   putResultPdf,
+  resultPdfDownloadResponse,
   studentResultPdfKey,
 } from "@/lib/result-pdf-r2";
 import { cookies, headers } from "next/headers";
@@ -46,13 +47,7 @@ export async function GET(
   const objectKey = studentResultPdfKey(termId, student.id);
   const cached = await getResultPdf(objectKey);
   if (cached) {
-    return new Response(cached.body, {
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${cached.fileName}"`,
-        "Cache-Control": "private, max-age=300",
-      },
-    });
+    return resultPdfDownloadResponse(cached);
   }
 
   const data = await getFinalizedResultPdfData(termId, student.id);
@@ -68,11 +63,7 @@ export async function GET(
   const fileName = `Result_${fileLabel}.pdf`;
   await putResultPdf(objectKey, pdf, fileName);
 
-  return new Response(new Uint8Array(pdf), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${fileName}"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+  const saved = await getResultPdf(objectKey);
+  if (!saved) throw new Error("The generated student result PDF was not saved to R2.");
+  return resultPdfDownloadResponse(saved);
 }

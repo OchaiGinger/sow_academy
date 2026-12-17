@@ -20,6 +20,19 @@ export function DownloadFinalResultsButton({ termId }: { termId: string }) {
         return;
       }
 
+      if (response.headers.get("content-type")?.includes("application/json")) {
+        const body = await response.json() as { downloadUrl?: string };
+        if (!body.downloadUrl) throw new Error("The PDF download link was missing.");
+        const link = document.createElement("a");
+        link.href = body.downloadUrl;
+        link.rel = "noreferrer";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        toast.success("Finalized results PDF downloaded.");
+        return;
+      }
+
       const pdfUrl = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = pdfUrl;
