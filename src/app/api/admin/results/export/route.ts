@@ -38,7 +38,13 @@ export async function GET(request: Request) {
   const result = await db.termResult.findUnique({
     where: { studentId_termId: { studentId, termId } },
     include: {
-      student: { select: { admissionNo: true, user: { select: { name: true } } } },
+      student: {
+        select: {
+          id: true,
+          admissionNo: true,
+          user: { select: { name: true } },
+        },
+      },
     },
   });
 

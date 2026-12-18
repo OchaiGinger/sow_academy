@@ -65,8 +65,15 @@ export default async function AdminCardPasswordsPage() {
         by this class password to unlock their result.
       </p>
       <div className="mb-6">
-        <DownloadFinalResultsButton termId={activeTerm.id} students={students} />
-          <p className="mt-2 text-xs text-muted-foreground">
+        <DownloadFinalResultsButton
+          termId={activeTerm.id}
+          students={students.map((s) => ({
+            id: s.id,
+            name: s.user.name,
+            admissionNo: s.admissionNo,
+          }))}
+        />
+        <p className="mt-2 text-xs text-muted-foreground">
             Generates and saves an individual result PDF for every approved
             and stamped student to R2.
           </p>
