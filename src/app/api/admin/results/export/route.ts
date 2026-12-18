@@ -1,7 +1,4 @@
 import { NextResponse } from "next/server";
-import { ZipArchive } from "archiver";
-import { once } from "node:events";
-import { PassThrough, Readable } from "node:stream";
 import { authorizeApiRole } from "@/lib/server-access";
 import { db } from "@/lib/prisma";
 import { getFinalizedResultPdfData } from "@/lib/result-pdf-data";
@@ -11,8 +8,9 @@ import {
   putResultPdf,
   studentResultPdfKey,
 } from "@/lib/result-pdf-r2";
+import { zip } from "fflate";
 
-export const runtime = "nodejs";
+export const runtime = "edge";
 const BATCH_SIZE = 5;
 
 function safeFilePart(value: string) {
@@ -20,14 +18,6 @@ function safeFilePart(value: string) {
 }
 
 export async function GET(request: Request) {
-  // Admin export uses Node.js streams (archiver) — not compatible with Cloudflare Workers.
-  // Run this endpoint on Render instead.
-  if (process.env.CLOUDFLARE_WORKER === "true") {
-    return NextResponse.json(
-      { error: "Admin export unavailable on Cloudflare. Use Render URL." },
-      { status: 503 },
-    );
-  }
   const denied = await authorizeApiRole(["ADMIN", "SUPER_ADMIN"]);
   if (denied) return denied;
 
@@ -45,95 +35,87 @@ export async function GET(request: Request) {
     );
   }
 
-  const archive = new ZipArchive({ zlib: { level: 1 } });
-  const output = new PassThrough();
-  archive.on("warning", (error: Error) => archive.emit("error", error));
-  archive.on("error", (error: Error) => {
-    console.error("Student results ZIP failed:", error);
-    output.destroy(error);
-  });
-  archive.pipe(output);
+  // Collect all PDFs first, then zip them
+  const pdfs: Array<{ name: string; data: Uint8Array }> = [];
 
-  void (async () => {
-    let cursor: { id: string } | undefined;
+  let cursor: { id: string } | undefined;
 
-    try {
-      while (true) {
-        const batch = await db.termResult.findMany({
-          where,
-          select: {
-            id: true,
-            studentId: true,
-            student: {
-              select: {
-                admissionNo: true,
-                user: { select: { name: true } },
-              },
+  try {
+    while (true) {
+      const batch = await db.termResult.findMany({
+        where,
+        select: {
+          id: true,
+          studentId: true,
+          student: {
+            select: {
+              admissionNo: true,
+              user: { select: { name: true } },
             },
           },
-          orderBy: { studentId: "asc" },
-          take: BATCH_SIZE,
-          ...(cursor ? { cursor, skip: 1 } : {}),
-        });
+        },
+        orderBy: { studentId: "asc" },
+        take: BATCH_SIZE,
+        ...(cursor ? { cursor, skip: 1 } : {}),
+      });
 
-        if (batch.length === 0) break;
+      if (batch.length === 0) break;
 
-        for (const result of batch) {
-          const fileName = `${safeFilePart(result.student.admissionNo)}_${safeFilePart(result.student.user.name)}_${result.studentId}.pdf`;
-          const objectKey = studentResultPdfKey(termId, result.studentId);
-          const cached = await getResultPdf(objectKey, { forceStream: true });
+      for (const result of batch) {
+        const fileName = `${safeFilePart(result.student.admissionNo)}_${safeFilePart(result.student.user.name)}_${result.studentId}.pdf`;
+        const objectKey = studentResultPdfKey(termId, result.studentId);
+        const cached = await getResultPdf(objectKey, { forceStream: true });
 
-          if (cached?.kind === "stream") {
-            const entryReady = once(archive, "entry");
-            archive.append(Buffer.from(cached.body), { name: fileName });
-            await entryReady;
-            continue;
+        let pdfData: Uint8Array;
+
+        if (cached?.kind === "stream") {
+          pdfData = new Uint8Array(cached.body);
+        } else if (cached?.kind === "redirect") {
+          const response = await fetch(cached.url);
+          if (!response.ok || !response.body) {
+            throw new Error(`Could not read the cached PDF for student ${result.studentId}.`);
           }
-
-          if (cached?.kind === "redirect") {
-            const response = await fetch(cached.url);
-            if (!response.ok || !response.body) {
-              throw new Error(
-                `Could not read the cached PDF for student ${result.studentId}.`,
-              );
-            }
-
-            const entryReady = once(archive, "entry");
-            const webStream = response.body as unknown as import("node:stream/web").ReadableStream;
-            archive.append(Readable.fromWeb(webStream), { name: fileName });
-            await entryReady;
-            continue;
-          }
-
+          pdfData = new Uint8Array(await response.arrayBuffer());
+        } else {
           const data = await getFinalizedResultPdfData(termId, result.studentId);
           if (!data.results.length) continue;
-
-          const pdf = await renderResultsPdf(data);
-          await putResultPdf(objectKey, pdf, fileName);
-          const entryReady = once(archive, "entry");
-          archive.append(pdf, { name: fileName });
-          await entryReady;
+          pdfData = new Uint8Array(await renderResultsPdf(data));
+          await putResultPdf(objectKey, pdfData, fileName);
         }
 
-        cursor = { id: batch[batch.length - 1].id };
+        pdfs.push({ name: fileName, data: pdfData });
       }
 
-      await archive.finalize();
-    } catch (error) {
-      console.error("Failed to export individual student PDFs:", error);
-      archive.abort();
-      output.destroy(
-        error instanceof Error ? error : new Error(String(error)),
-      );
+      cursor = { id: batch[batch.length - 1].id };
     }
-  })();
 
-  const zipName = `Finalized_Results_${termId}.zip`;
-  return new Response(Readable.toWeb(output) as ReadableStream<Uint8Array>, {
-    headers: {
-      "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="${zipName}"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+    // Create zip using fflate (Web-compatible)
+    const zipFiles: Record<string, Uint8Array> = {};
+    for (const pdf of pdfs) {
+      zipFiles[pdf.name] = pdf.data;
+    }
+
+    const zipData = await new Promise<Uint8Array>((resolve, reject) => {
+      zip(zipFiles, (err, data) => {
+        if (err) reject(err);
+        else resolve(data!);
+      });
+    });
+
+    const zipName = `Finalized_Results_${termId}.zip`;
+    return new Response(zipData as unknown as ReadableStream<Uint8Array>, {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="${zipName}"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+
+  } catch (error) {
+    console.error("Failed to export individual student PDFs:", error);
+    return NextResponse.json(
+      { error: "Failed to generate ZIP export." },
+      { status: 500 },
+    );
+  }
 }
