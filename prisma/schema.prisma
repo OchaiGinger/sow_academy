@@ -393,5 +393,9 @@ model TermResult {
   stampedAt     DateTime?
   schoolSealUrl String? // URL to the digital school stamp image
 
+  // PDF Generation Indicator
+  pdfGenerated    Boolean      @default(false)
+  pdfGeneratedAt  DateTime?
+
   @@unique([studentId, termId])
 }

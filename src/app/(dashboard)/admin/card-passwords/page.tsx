@@ -65,10 +65,11 @@ export default async function AdminCardPasswordsPage() {
         by this class password to unlock their result.
       </p>
       <div className="mb-6">
-        <DownloadFinalResultsButton termId={activeTerm.id} />
-        <p className="mt-2 text-xs text-muted-foreground">
-          Downloads a ZIP with one PDF per approved and stamped student. Each PDF is stored separately in R2.
-        </p>
+        <DownloadFinalResultsButton termId={activeTerm.id} students={students} />
+          <p className="mt-2 text-xs text-muted-foreground">
+            Generates and saves an individual result PDF for every approved
+            and stamped student to R2.
+          </p>
       </div>
       <div className="border rounded-lg">
         <table className="w-full text-left">

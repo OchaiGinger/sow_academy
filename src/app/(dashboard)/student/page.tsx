@@ -14,6 +14,10 @@ import {
 } from "@/lib/cached-queries";
 import { CARD_CSS, IdCard } from "@/components/id-cards/id-card";
 import { db } from "@/lib/prisma";
+import {
+  getResultPdf,
+  studentResultPdfKey,
+} from "@/lib/result-pdf-r2";
 import { ResultAccessModal } from "./_components/result-access-modal";
 
 export default async function StudentDashboard() {
@@ -40,6 +44,16 @@ export default async function StudentDashboard() {
         select: { isApproved: true, isStamped: true },
       })
     : null;
+  let pdfGenerated = false;
+  if (termResult?.isApproved && termResult?.isStamped && activeTerm) {
+    try {
+      const objectKey = studentResultPdfKey(activeTerm.id, student.id);
+      const exists = await getResultPdf(objectKey);
+      pdfGenerated = Boolean(exists);
+    } catch {
+      pdfGenerated = false;
+    }
+  }
   const personalResultCode = isReleased && activeTerm
     ? generateStudentResultCode(
         activeTerm.cardPassword[0].password,
@@ -165,13 +179,20 @@ export default async function StudentDashboard() {
             >
               {isReleased ? "AVAILABLE" : "PROCESSING"}
             </Badge>
+            {pdfGenerated && (
+              <Badge className="bg-success text-success-foreground text-[10px] font-bold">
+                PDF Generated
+              </Badge>
+            )}
           </div>
 
           <div className="flex flex-col items-center justify-center py-6 md:py-10 space-y-4 text-center">
             <p className="max-w-xs text-xs leading-relaxed text-text-secondary">
-              {isReleased
-                ? "Your personal code is ready. Download the result PDF here after it has been approved and stamped."
-                : "The administration is finalizing results. Check back when the class result password is available."}
+              {pdfGenerated
+                ? "Your result PDF has been generated and is ready to download."
+                : isReleased
+                  ? "Your personal code is ready. Download the result PDF here after it has been approved and stamped."
+                  : "The administration is finalizing results. Check back when the class result password is available."}
             </p>
             <ResultAccessModal
               classId={student.classId}
