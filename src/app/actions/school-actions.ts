@@ -73,7 +73,8 @@ export async function updateSchool(id: string, data: {
     revalidatePath("/student");
     updateTag(CACHE_TAGS.schoolBranding);
     return { success: true, school };
-  } catch {
+  } catch (error) {
+    console.error("Failed to update school:", error);
     return { success: false, error: "Failed to update school." };
   }
 }

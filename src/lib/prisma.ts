@@ -7,6 +7,11 @@ const isWorkerRuntime =
   process.env.NODE_ENV === "production" &&
   !isProductionBuild &&
   process.env.CLOUDFLARE_WORKER === "true";
+const poolOptions = {
+  max: 5,
+  idleTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 5_000,
+};
 const localRequestScope = {};
 const prismaClientsByRequest = new WeakMap<object, PrismaClient>();
 
@@ -38,14 +43,12 @@ const createPrismaClient = (connectionString: string, useHyperdrive: boolean) =>
     adapter = new PrismaPg({
       connectionString: url.toString(),
       ssl: { ca },
-      max: 1,
-      idleTimeoutMillis: 1000,
+      ...poolOptions,
     });
   } else {
     adapter = new PrismaPg({
       connectionString,
-      max: 1,
-      idleTimeoutMillis: 1000,
+      ...poolOptions,
     });
   }
 

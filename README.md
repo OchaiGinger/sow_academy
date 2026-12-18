@@ -24,6 +24,8 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 For an Aiven PostgreSQL database, set `DATABASE_CA_CERT` in the deployment environment to the complete PEM contents of that service's CA certificate. When this variable is set, the Prisma PostgreSQL adapter uses the certificate and removes `sslmode` from `DATABASE_URL` so it does not override the TLS configuration. Leave it unset for providers that do not require a custom CA certificate.
 
+The application opens PostgreSQL connections on demand, with a maximum of five connections per Node.js process and a 10-second idle timeout. This limit applies per Render instance, so include all instances, migrations, and other database clients when planning within Aiven's connection limit.
+
 ## Result PDF storage on Render
 
 The app stores generated result PDFs in a private Cloudflare R2 bucket. For Render, add these environment variables to the web service:
