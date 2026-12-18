@@ -160,6 +160,18 @@ export async function getResultPdf(key: string, options?: { forceStream?: boolea
   const fileName =
     head.Metadata?.filename || key.split("/").pop() || "result.pdf";
 
+  // For server-side (export, etc.), read directly from R2/S3
+  if (forceStream) {
+    const object = await storage.client.send(
+      new GetObjectCommand({
+        Bucket: storage.bucketName,
+        Key: key,
+      }),
+    );
+    const buffer = await new Response(object.Body as any).arrayBuffer();
+    return { kind: "stream", body: buffer as ArrayBuffer, fileName };
+  }
+
   // Use Cloudflare Workers subdomain for public access if configured
   if (publicBase) {
     return {
