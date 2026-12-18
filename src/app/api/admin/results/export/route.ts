@@ -20,6 +20,14 @@ function safeFilePart(value: string) {
 }
 
 export async function GET(request: Request) {
+  // Admin export uses Node.js streams (archiver) — not compatible with Cloudflare Workers.
+  // Run this endpoint on Render instead.
+  if (process.env.CLOUDFLARE_WORKER === "true") {
+    return NextResponse.json(
+      { error: "Admin export unavailable on Cloudflare. Use Render URL." },
+      { status: 503 },
+    );
+  }
   const denied = await authorizeApiRole(["ADMIN", "SUPER_ADMIN"]);
   if (denied) return denied;
 
