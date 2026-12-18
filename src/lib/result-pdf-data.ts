@@ -27,26 +27,25 @@ export async function getFinalizedResultPdfData(
       },
       include: {
         term: { include: { session: true } },
-        student: {
-          include: {
-            user: { select: { name: true } },
-            class: {
-              select: { name: true },
+            student: {
               include: {
-                formMasters: {
-                  include: { teacher: { include: { user: { select: { name: true } } } } },
-                  take: 1,
+                user: { select: { name: true } },
+                class: {
+                  include: {
+                    formMasters: {
+                      include: { teacher: { include: { user: { select: { name: true } } } } },
+                      take: 1,
+                    },
+                  },
                 },
+                scores: {
+                  where: { termId },
+                  include: { classSubject: { include: { subject: true } } },
+                  orderBy: { classSubject: { subject: { name: "asc" } } },
+                },
+                assessments: { where: { termId }, take: 1 },
               },
             },
-            scores: {
-              where: { termId },
-              include: { classSubject: { include: { subject: true } } },
-              orderBy: { classSubject: { subject: { name: "asc" } } },
-            },
-            assessments: { where: { termId }, take: 1 },
-          },
-        },
       },
       orderBy: [
         { student: { class: { name: "asc" } } },
