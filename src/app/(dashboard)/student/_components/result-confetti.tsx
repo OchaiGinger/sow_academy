@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function ResultConfetti({ termId }: { termId: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [showConfetti, setShowConfetti] = useState(true);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -49,23 +50,18 @@ export function ResultConfetti({ termId }: { termId: string }) {
 
     animate();
 
-    const pdfBase =
-      typeof process !== "undefined" && process.env.NEXT_PUBLIC_PDF_URL
-        ? process.env.NEXT_PUBLIC_PDF_URL.replace(/\/$/, "")
-        : window.location.origin;
-
-    const redirectTimer = setTimeout(() => {
+    const hideTimer = setTimeout(() => {
       cancelAnimationFrame(animId);
-      window.location.href = `${pdfBase}/api/student/results/${encodeURIComponent(
-        termId,
-      )}/pdf`;
+      setShowConfetti(false);
     }, 3500);
 
     return () => {
       cancelAnimationFrame(animId);
-      clearTimeout(redirectTimer);
+      clearTimeout(hideTimer);
     };
   }, [termId]);
+
+  if (!showConfetti) return null;
 
   return (
     <canvas

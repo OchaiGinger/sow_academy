@@ -6,6 +6,7 @@ import { renderResultsPdf } from "@/lib/result-pdf";
 import {
   putResultPdf,
   studentResultPdfKey,
+  listTermResultPdfs,
 } from "@/lib/result-pdf-r2";
 
 export const runtime = "nodejs";
@@ -33,6 +34,22 @@ export async function GET(request: Request) {
       { error: "termId and studentId are required." },
       { status: 400 },
     );
+  }
+
+  // Check if PDF already exists in R2 (resumable export)
+  const existingPdfs = await listTermResultPdfs(termId);
+  if (existingPdfs.includes(studentId)) {
+    const objectKey = studentResultPdfKey(termId, studentId);
+    const publicBase =
+      process.env.NEXT_PUBLIC_PDF_URL ||
+      "https://sowa-academy.caudel.workers.dev";
+    const pdfUrl = `${publicBase.replace(/\/$/, "")}/results/${objectKey}`;
+    return NextResponse.json({
+      success: true,
+      alreadyExists: true,
+      pdfUrl,
+      message: "PDF already exists in R2, skipped generation.",
+    });
   }
 
   const result = await db.termResult.findUnique({

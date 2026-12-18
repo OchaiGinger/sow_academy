@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2, X } from "lucide-react";
+import { Download, Loader2, X, Copy, Check } from "lucide-react";
 import { verifyResultCode } from "@/app/actions/result-actions";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 export function ResultAccessModal({
   classId,
@@ -22,6 +23,15 @@ export function ResultAccessModal({
   const [open, setOpen] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function copyResultCode() {
+    if (!resultCode) return;
+    await navigator.clipboard.writeText(resultCode);
+    setCopied(true);
+    toast.success("Result code copied!");
+    setTimeout(() => setCopied(false), 2000);
+  }
 
   async function downloadResult() {
     if (!termId || !resultCode || isLoading) return;
@@ -35,8 +45,6 @@ export function ResultAccessModal({
         return;
       }
 
-      // Route to the success page: confetti then Cloudflare PDF. No Render
-      // streaming, no extra DB hits — Cloudflare/R2 handles the PDF.
       router.push(`/student/results/success/${termId}`);
     } catch {
       setError("Could not verify your result code. Please try again.");
@@ -98,9 +106,23 @@ export function ResultAccessModal({
               Your personal code combines your student serial with the class
               result password. Keep it private.
             </p>
-            <p className="mt-4 rounded border border-border-default bg-bg-elevated px-4 py-3 text-center font-mono text-xl font-black tracking-[0.2em] text-text-primary">
-              {resultCode}
-            </p>
+            <div className="mt-4 relative">
+              <p className="rounded border border-border-default bg-bg-elevated px-4 py-3 text-center font-mono text-xl font-black tracking-[0.2em] text-text-primary">
+                {resultCode}
+              </p>
+              <button
+                type="button"
+                onClick={copyResultCode}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-text-secondary hover:text-primary"
+                aria-label="Copy result code"
+              >
+                {copied ? (
+                  <Check className="h-5 w-5 text-success" />
+                ) : (
+                  <Copy className="h-5 w-5" />
+                )}
+              </button>
+            </div>
             <button
               type="button"
               onClick={downloadResult}

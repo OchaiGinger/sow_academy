@@ -168,7 +168,7 @@ export async function getResultPdf(key: string, options?: { forceStream?: boolea
         Key: key,
       }),
     );
-    const buffer = await new Response(object.Body as any).arrayBuffer();
+    const buffer = await new Response(object.Body as ReadableStream<Uint8Array> | null).arrayBuffer();
     return { kind: "stream", body: buffer as ArrayBuffer, fileName };
   }
 
@@ -329,4 +329,46 @@ export async function invalidateAllResultPdfs() {
     }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
+}
+
+export async function listTermResultPdfs(termId: string): Promise<string[]> {
+  const storage = getStorage();
+  if (!storage) return [];
+
+  const prefix = `results/${encodeURIComponent(termId)}/`;
+  const studentIds: string[] = [];
+
+  if (storage.kind === "s3") {
+    let continuationToken: string | undefined;
+    do {
+      const page = await storage.client.send(
+        new ListObjectsV2Command({
+          Bucket: storage.bucketName,
+          Prefix: prefix,
+          ContinuationToken: continuationToken,
+        }),
+      );
+      for (const object of page.Contents ?? []) {
+        if (object.Key) {
+          // Extract studentId from key: results/{termId}/{studentId}.pdf
+          const studentId = object.Key.replace(prefix, "").replace(/\.pdf$/, "");
+          if (studentId) studentIds.push(decodeURIComponent(studentId));
+        }
+      }
+      continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (continuationToken);
+    return studentIds;
+  }
+
+  let cursor: string | undefined;
+  do {
+    const page = await storage.bucket.list({ prefix, cursor });
+    for (const object of page.objects) {
+      const studentId = object.key.replace(prefix, "").replace(/\.pdf$/, "");
+      if (studentId) studentIds.push(decodeURIComponent(studentId));
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+
+  return studentIds;
 }
