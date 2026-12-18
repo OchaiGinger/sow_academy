@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { signOutAction } from "@/lib/actions/auth.actions";
 import {
   LayoutDashboard,
+  BarChart3,
   Users,
   UserSquare2,
   GraduationCap,
@@ -56,6 +57,12 @@ const navItems: NavItem[] = [
     label: "Dashboard",
     href: "/admin",
     icon: LayoutDashboard,
+    roles: ["ADMIN"],
+  },
+  {
+    label: "Statistics",
+    href: "/admin/statistics",
+    icon: BarChart3,
     roles: ["ADMIN"],
   },
   { label: "Students", href: "/admin/students", icon: Users, roles: ["ADMIN"] },
