@@ -10,7 +10,7 @@ import {
 } from "@/lib/result-pdf-r2";
 import { zip } from "fflate";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 const BATCH_SIZE = 5;
 
 function safeFilePart(value: string) {
