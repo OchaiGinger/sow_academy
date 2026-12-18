@@ -68,16 +68,16 @@ export async function GET(
 
   const objectKey = studentResultPdfKey(termId, student.id);
 
-  // Try the object-store cache first (R2/S3). Always return a 302 redirect
-  // to the public object URL so Render never streams PDF bytes through its
-  // own RAM — Cloudflare/R2 handles the heavy lifting.
+  // Stream directly from R2/S3 with attachment headers so the browser downloads
+  // the PDF without relying on the Cloudflare Workers subdomain (which may not
+  // route /results/*).
   let cached = null;
   try {
-    cached = await getResultPdf(objectKey);
+    cached = await getResultPdf(objectKey, { forceStream: true });
   } catch {
     cached = null;
   }
-  if (cached) {
+  if (cached?.kind === "stream") {
     return resultPdfDownloadResponse(cached);
   }
 
@@ -95,11 +95,17 @@ export async function GET(
 
   try {
     await putResultPdf(objectKey, pdf, fileName);
-    const saved = await getResultPdf(objectKey);
-    if (saved) return resultPdfDownloadResponse(saved);
+    const saved = await getResultPdf(objectKey, { forceStream: true });
+    if (saved?.kind === "stream") return resultPdfDownloadResponse(saved);
   } catch {
-    // Storage unavailable — cannot serve without R2; do not fall back to
-    // streaming through Render (would spike RAM).
+    // Storage unavailable — stream the rendered PDF directly as a fallback.
+    return new Response(pdf, {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${fileName}"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
   }
 
   return NextResponse.json(
