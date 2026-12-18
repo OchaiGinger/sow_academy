@@ -67,7 +67,7 @@ export default async function AdminCardPasswordsPage() {
       <div className="mb-6">
         <DownloadFinalResultsButton termId={activeTerm.id} />
         <p className="mt-2 text-xs text-muted-foreground">
-          Downloads one PDF containing results that have been approved and stamped.
+          Downloads a ZIP with one PDF per approved and stamped student. Each PDF is stored separately in R2.
         </p>
       </div>
       <div className="border rounded-lg">

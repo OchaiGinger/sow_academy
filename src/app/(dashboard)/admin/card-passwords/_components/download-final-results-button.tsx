@@ -20,28 +20,15 @@ export function DownloadFinalResultsButton({ termId }: { termId: string }) {
         return;
       }
 
-      if (response.headers.get("content-type")?.includes("application/json")) {
-        const body = await response.json() as { downloadUrl?: string };
-        if (!body.downloadUrl) throw new Error("The PDF download link was missing.");
-        const link = document.createElement("a");
-        link.href = body.downloadUrl;
-        link.rel = "noreferrer";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        toast.success("Finalized results PDF downloaded.");
-        return;
-      }
-
-      const pdfUrl = URL.createObjectURL(await response.blob());
+      const zipUrl = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
-      link.href = pdfUrl;
-      link.download = `Finalized_Results_${termId}.pdf`;
+      link.href = zipUrl;
+      link.download = `Finalized_Results_${termId}.zip`;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 1000);
-      toast.success("Finalized results PDF downloaded.");
+      window.setTimeout(() => URL.revokeObjectURL(zipUrl), 1000);
+      toast.success("Individual result PDFs downloaded and saved to R2.");
     } catch {
       toast.error("Could not export the finalized results. Please try again.");
     } finally {
@@ -56,7 +43,7 @@ export function DownloadFinalResultsButton({ termId }: { termId: string }) {
       ) : (
         <Download className="h-4 w-4" />
       )}
-      {isLoading ? "Preparing PDF…" : "Download approved & stamped results"}
+      {isLoading ? "Preparing student PDFs…" : "Download individual result PDFs"}
     </Button>
   );
 }

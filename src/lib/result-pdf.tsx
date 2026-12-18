@@ -171,14 +171,16 @@ function ResultPage({
   );
 }
 
-export async function renderResultsPdf(data: ResultPdfData) {
-  const document = (
+function createResultsPdfDocument(data: ResultPdfData) {
+  return (
     <Document title={`Results ${data.termLabel}`}>
       {data.results.map((result, index) => (
         <ResultPage key={`${result.admissionNo}-${index}`} data={data} result={result} />
       ))}
     </Document>
   );
+}
 
-  return renderToBuffer(document);
+export async function renderResultsPdf(data: ResultPdfData) {
+  return renderToBuffer(createResultsPdfDocument(data));
 }
