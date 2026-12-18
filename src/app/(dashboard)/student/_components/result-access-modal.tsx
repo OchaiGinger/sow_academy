@@ -63,12 +63,18 @@ export function ResultAccessModal({
         link.click();
         link.remove();
         URL.revokeObjectURL(url);
+      } else {
+        const err = await response.json().catch(() => ({ error: "PDF download failed" }));
+        setError(err.error ?? "Could not download PDF.");
+        return;
       }
 
       // Then navigate to success page
       router.push(`/student/results/success/${termId}`);
-    } catch {
-      setError("Could not verify your result code. Please try again.");
+    } catch (err: unknown) {
+      console.error("[downloadResult] error:", err);
+      const message = err instanceof Error ? err.message : "Could not verify your result code. Please try again.";
+      setError(message);
     } finally {
       setIsLoading(false);
     }
