@@ -1,20 +1,20 @@
 import { IdCardsClient } from "./_components/id-cards-client";
 import {
-  getCachedIdCardStudentCount,
-  getCachedIdCardStudentPage,
-  getCachedSchoolBranding,
+  getIdCardStudentCount,
+  getIdCardStudentPage,
+  getSchoolBranding,
   ID_CARD_STUDENT_PAGE_SIZE,
 } from "@/lib/cached-queries";
 
 export default async function AdminIdCardsPage() {
   const [studentCount, school] = await Promise.all([
-    getCachedIdCardStudentCount(),
-    getCachedSchoolBranding(),
+    getIdCardStudentCount(),
+    getSchoolBranding(),
   ]);
   const studentPages = await Promise.all(
     Array.from(
       { length: Math.ceil(studentCount / ID_CARD_STUDENT_PAGE_SIZE) },
-      (_, page) => getCachedIdCardStudentPage(page),
+      (_, page) => getIdCardStudentPage(page),
     ),
   );
   const students = studentPages.flat();

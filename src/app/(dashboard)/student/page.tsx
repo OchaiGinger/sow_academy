@@ -8,9 +8,9 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { generateStudentResultCode } from "@/lib/result-access";
 import {
-  getCachedStudentByUserId,
-  getCachedStudentDashboardData,
-  getCachedSchoolBranding,
+  getStudentByUserId,
+  getStudentDashboardData,
+  getSchoolBranding,
 } from "@/lib/cached-queries";
 import { CARD_CSS, IdCard } from "@/components/id-cards/id-card";
 import { db } from "@/lib/prisma";
@@ -23,14 +23,14 @@ export default async function StudentDashboard() {
 
   if (!session) redirect("/login");
 
-  const student = await getCachedStudentByUserId(session.user.id);
+  const student = await getStudentByUserId(session.user.id);
 
   if (!student)
     return <div className="p-8 text-center">Student profile not found.</div>;
 
   const [{ activeTerm, registeredSubjects }, school] = await Promise.all([
-    getCachedStudentDashboardData(student.id, student.classId),
-    getCachedSchoolBranding(),
+    getStudentDashboardData(student.id, student.classId),
+    getSchoolBranding(),
   ]);
 
   const isReleased = !!activeTerm?.cardPassword.length;
@@ -203,7 +203,7 @@ export default async function StudentDashboard() {
               <p className="text-xs text-text-secondary mt-1 tabular">
                 Scheduled Date:{" "}
                 {activeTerm?.nextTermDate
-                  ? activeTerm.nextTermDate.toDateString()
+                  ? new Date(activeTerm.nextTermDate).toDateString()
                   : "To be announced"}
               </p>
             </div>
