@@ -7,7 +7,7 @@ import {
   Image,
   renderToBuffer,
 } from "@react-pdf/renderer";
-import { gradeBandFor, type Grade } from "@/utils/score-utils";
+import { gradeBandFor, type Grade, GRADE_BANDS, gradeDistribution } from "@/utils/score-utils";
 
 const GRADE_COLORS: Record<Grade, string> = {
   A: "#059669",
@@ -55,6 +55,7 @@ export type ResultPdfData = {
       test2: number;
       test3: number;
       exam: number;
+      caTotal: number;
       total: number;
       grade: string;
     }>;
@@ -117,18 +118,26 @@ const styles = StyleSheet.create({
   },
   reportLabel: { fontSize: 6, fontWeight: 700, textTransform: "uppercase", letterSpacing: 2, color: "#94a3b8" },
   studentNameBar: { fontSize: 7, fontWeight: 700, textTransform: "uppercase", color: "#fff" },
+  tableSection: { marginBottom: 8 },
+  gradeDistRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 },
+  gradeDistLabel: { fontSize: 6, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#334155" },
+  gradeDistItem: { fontSize: 7, fontWeight: 700 },
+  gradeScaleRow: { fontSize: 5, color: "#64748b", marginBottom: 6 },
   tableHeader: {
     flexDirection: "row",
     backgroundColor: "#0f172a",
     color: "#fff",
     padding: 4,
-    fontSize: 7,
+    fontSize: 6,
     fontWeight: 700,
   },
   tableRow: { flexDirection: "row", borderBottom: "0.5 solid #e2e8f0", paddingVertical: 3, paddingHorizontal: 4, fontSize: 7 },
-  colSubject: { width: "25%" },
-  colScore: { width: "10%", textAlign: "right" },
-  colTotal: { width: "11%", textAlign: "right", fontWeight: 700 },
+  colSubject: { width: "22%" },
+  colScore: { width: "8%", textAlign: "center" },
+  colCATotal: { width: "8%", textAlign: "center", fontWeight: 700, color: "#059669", backgroundColor: "#ecfdf5" },
+  colExam: { width: "8%", textAlign: "center", fontWeight: 700 },
+  colTotal: { width: "9%", textAlign: "center", fontWeight: 700, backgroundColor: "#f8fafc" },
+  colGrade: { width: "8%", textAlign: "center", fontWeight: 700 },
   summary: { flexDirection: "row", marginTop: 10, marginBottom: 10 },
   summaryItem: { flex: 1, border: "0.5 solid #cbd5e1", padding: 6, marginHorizontal: 2 },
   summaryLabel: { fontSize: 5, textTransform: "uppercase", color: "#64748b" },
@@ -173,8 +182,13 @@ function ResultPage({
   data: ResultPdfData;
   result: ResultPdfData["results"][number];
 }) {
-  const { grade } = gradeBandFor(result.average);
-  const gradeColor = GRADE_COLORS[grade];
+  const { grade: overallGrade } = gradeBandFor(result.average);
+  const overallGradeColor = GRADE_COLORS[overallGrade];
+
+  // Grade distribution for this student's subjects
+  const totals = result.subjects.map((s) => s.total);
+  const dist = gradeDistribution(totals).filter(({ count }) => count > 0);
+  const gradeScale = GRADE_BANDS.map(({ grade, min, max }) => `${grade} ${min}-${max}`).join(" · ");
 
   return (
     <Page size="A4" style={styles.page}>
@@ -208,7 +222,7 @@ function ResultPage({
         </View>
 
         <View style={styles.gradeBadge}>
-          <Text style={[styles.gradeLetter, { color: gradeColor }]}>{grade}</Text>
+          <Text style={[styles.gradeLetter, { color: overallGradeColor }]}>{overallGrade}</Text>
           <Text style={styles.gradePercent}>{result.average.toFixed(1)}%</Text>
           <Text style={styles.gradeLabel}>Average</Text>
         </View>
@@ -219,28 +233,57 @@ function ResultPage({
         <Text style={styles.studentNameBar}>{result.studentName}</Text>
       </View>
 
-      <View style={styles.tableHeader}>
-        <Text style={styles.colSubject}>Subject</Text>
-        <Text style={styles.colScore}>A1</Text>
-        <Text style={styles.colScore}>A2</Text>
-        <Text style={styles.colScore}>T1</Text>
-        <Text style={styles.colScore}>T2</Text>
-        <Text style={styles.colScore}>T3</Text>
-        <Text style={styles.colScore}>Exam</Text>
-        <Text style={styles.colTotal}>Total</Text>
-      </View>
-      {result.subjects.map((subject, index) => (
-        <View key={`${subject.name}-${index}`} style={styles.tableRow}>
-          <Text style={styles.colSubject}>{subject.name}</Text>
-          <Text style={styles.colScore}>{subject.assignment1}</Text>
-          <Text style={styles.colScore}>{subject.assignment2}</Text>
-          <Text style={styles.colScore}>{subject.test1}</Text>
-          <Text style={styles.colScore}>{subject.test2}</Text>
-          <Text style={styles.colScore}>{subject.test3}</Text>
-          <Text style={styles.colScore}>{subject.exam}</Text>
-          <Text style={styles.colTotal}>{subject.total.toFixed(1)}</Text>
+      <View style={styles.tableSection}>
+        {/* Grade Distribution */}
+        <View style={styles.gradeDistRow}>
+          <Text style={styles.gradeDistLabel}>Grades by subject</Text>
+          {dist.length > 0 ? (
+            dist.map(({ grade, count }) => (
+              <Text key={grade} style={[styles.gradeDistItem, { color: GRADE_COLORS[grade as Grade] }]}>
+                {grade} - {count}
+              </Text>
+            ))
+          ) : (
+            <Text style={{ ...styles.gradeDistItem, color: "#94a3b8" }}>No grades yet</Text>
+          )}
         </View>
-      ))}
+
+        {/* Grade Scale */}
+        <Text style={styles.gradeScaleRow}>Scale: {gradeScale}</Text>
+
+        {/* Academic Table */}
+        <View style={styles.tableHeader}>
+          <Text style={styles.colSubject}>Subject</Text>
+          <Text style={styles.colScore}>Asgn 1</Text>
+          <Text style={styles.colScore}>Asgn 2</Text>
+          <Text style={styles.colScore}>Test 1</Text>
+          <Text style={styles.colScore}>Test 2</Text>
+          <Text style={styles.colScore}>Test 3</Text>
+          <Text style={styles.colCATotal}>CA</Text>
+          <Text style={styles.colExam}>Exam</Text>
+          <Text style={styles.colTotal}>Total</Text>
+          <Text style={styles.colGrade}>Grade</Text>
+        </View>
+        {result.subjects.map((subject, index) => {
+          const grade = subject.grade || gradeBandFor(subject.total).grade;
+          const gradeColor = GRADE_COLORS[grade as Grade];
+          const caTotal = subject.caTotal ?? subject.assignment1 + subject.assignment2 + subject.test1 + subject.test2 + subject.test3;
+          return (
+            <View key={`${subject.name}-${index}`} style={styles.tableRow}>
+              <Text style={styles.colSubject}>{subject.name}</Text>
+              <Text style={styles.colScore}>{subject.assignment1}</Text>
+              <Text style={styles.colScore}>{subject.assignment2}</Text>
+              <Text style={styles.colScore}>{subject.test1}</Text>
+              <Text style={styles.colScore}>{subject.test2}</Text>
+              <Text style={styles.colScore}>{subject.test3}</Text>
+              <Text style={styles.colCATotal}>{caTotal}</Text>
+              <Text style={styles.colExam}>{subject.exam}</Text>
+              <Text style={styles.colTotal}>{subject.total.toFixed(1)}</Text>
+              <Text style={[styles.colGrade, { color: gradeColor }]}>{grade}</Text>
+            </View>
+          );
+        })}
+      </View>
 
       <View style={styles.summary}>
         <View style={styles.summaryItem}>
@@ -249,7 +292,7 @@ function ResultPage({
         </View>
         <View style={styles.summaryItem}>
           <Text style={styles.summaryLabel}>Average / Grade</Text>
-          <Text style={styles.summaryValue}>{result.average.toFixed(1)}% · {grade}</Text>
+          <Text style={styles.summaryValue}>{result.average.toFixed(1)}% · {overallGrade}</Text>
         </View>
         <View style={styles.summaryItem}>
           <Text style={styles.summaryLabel}>Class Rank</Text>
@@ -281,7 +324,7 @@ function ResultPage({
 
       <Text style={styles.sectionTitle}>Form Master&apos;s Remark</Text>
       <View style={styles.remarksCard}>
-        <Text style={styles.remarksText}>{result.remark || "—"}</Text>
+        <Text style={styles.remarksText}>{result.remark || "&mdash;"}</Text>
       </View>
 
       <View style={styles.signatureArea}>
@@ -290,7 +333,7 @@ function ResultPage({
           <View style={styles.signatureLine}>
             <Text style={styles.signatureName}>{result.formMasterName ?? "Class Teacher"}</Text>
             <Text style={styles.signatureRole}>Form Master</Text>
-            {!result.stampedAt && <Text style={styles.signaturePending}>Awaiting signature…</Text>}
+            {!result.stampedAt && <Text style={styles.signaturePending}>Awaiting signature&hellip;</Text>}
           </View>
         </View>
 
@@ -313,7 +356,7 @@ function ResultPage({
             </View>
           ) : (
             <View style={styles.signatureLine}>
-              <Text style={styles.signaturePending}>Pending principal seal…</Text>
+              <Text style={styles.signaturePending}>Pending principal seal&hellip;</Text>
             </View>
           )}
         </View>

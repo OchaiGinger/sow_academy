@@ -86,17 +86,21 @@ export async function getFinalizedResultPdfData(
         formMasterId: formMaster?.id ?? null,
         nextTermDate: term.nextTermDate,
         photo: student.photo,
-        subjects: student.scores.map((score) => ({
-          name: score.classSubject.subject.name,
-          assignment1: score.assignment1,
-          assignment2: score.assignment2,
-          test1: score.test1,
-          test2: score.test2,
-          test3: score.test3,
-          exam: score.exam,
-          total: score.total ?? score.assignment1 + score.assignment2 + score.test1 + score.test2 + score.test3 + score.exam,
-          grade: score.grade ?? "",
-        })),
+        subjects: student.scores.map((score) => {
+          const caTotal = score.assignment1 + score.assignment2 + score.test1 + score.test2 + score.test3;
+          return {
+            name: score.classSubject.subject.name,
+            assignment1: score.assignment1,
+            assignment2: score.assignment2,
+            test1: score.test1,
+            test2: score.test2,
+            test3: score.test3,
+            exam: score.exam,
+            caTotal,
+            total: score.total ?? caTotal + score.exam,
+            grade: score.grade ?? "",
+          };
+        }),
       };
     }),
   };
