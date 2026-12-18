@@ -18,7 +18,7 @@ export function resultCodesMatch(expected: string, entered: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-const RESULT_ACCESS_COOKIE_TTL_SECONDS = 60 * 60;
+const RESULT_ACCESS_COOKIE_TTL_SECONDS = 60 * 60 * 24 * 5; // 5 days
 
 export function createStudentResultSerial() {
   return `S-${randomBytes(8).toString("hex").toUpperCase()}`;
@@ -45,6 +45,25 @@ export function createResultAccessToken(
     .digest("hex");
   const payload = Buffer.from(`${studentId}:${termId}:${expiresAt}:${passwordVersion}`).toString("base64url");
   return `${payload}.${sign(payload)}`;
+}
+
+// Decode the token payload to read the embedded studentId/termId without
+// validating the signature. Used to authorize PDF access by token alone
+// (no better-auth session required).
+export function decodeResultAccessTokenPayload(
+  token: string | undefined,
+): { studentId: string; termId: string } | null {
+  if (!token) return null;
+  const [payload] = token.split(".");
+  if (!payload) return null;
+  try {
+    const decoded = Buffer.from(payload, "base64url").toString("utf8");
+    const [studentId, termId] = decoded.split(":");
+    if (!studentId || !termId) return null;
+    return { studentId, termId };
+  } catch {
+    return null;
+  }
 }
 
 export function verifyResultAccessToken(

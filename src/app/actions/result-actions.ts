@@ -80,11 +80,21 @@ export async function verifyResultCode(
     // Signed authorization is specific to this student and term.
     const token = createResultAccessToken(student.id, termId, classPassword.password);
     const cookieStore = await cookies();
+    const fiveDays = 60 * 60 * 24 * 5;
     cookieStore.set(`result_verified_${termId}`, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: 60 * 60,
+      maxAge: fiveDays,
+      sameSite: "lax",
+    });
+    // Remember that this student already checked this term for 5 days so the
+    // login entry can route them straight to the PDF instead of re-checking.
+    cookieStore.set("sow_result_last_term", termId, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: fiveDays,
       sameSite: "lax",
     });
 

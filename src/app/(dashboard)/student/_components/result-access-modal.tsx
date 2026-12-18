@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Download, Loader2, X } from "lucide-react";
 import { verifyResultCode } from "@/app/actions/result-actions";
+import { useRouter } from "next/navigation";
 
 export function ResultAccessModal({
   classId,
@@ -33,37 +34,11 @@ export function ResultAccessModal({
         return;
       }
 
-      const response = await fetch(
-        `/api/student/results/${encodeURIComponent(termId)}/pdf`,
-      );
-      if (!response.ok) {
-        const body = await response.json().catch(() => null) as { error?: string } | null;
-        setError(body?.error ?? "Could not download your result.");
-        return;
-      }
-
-      if (response.headers.get("content-type")?.includes("application/json")) {
-        const body = await response.json() as { downloadUrl?: string };
-        if (!body.downloadUrl) throw new Error("The PDF download link was missing.");
-        const link = document.createElement("a");
-        link.href = body.downloadUrl;
-        link.rel = "noreferrer";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        return;
-      }
-
-      const pdfUrl = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = pdfUrl;
-      link.download = `Result_${termId}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 1000);
+      // Route to the success page: confetti then Cloudflare PDF. No Render
+      // streaming, no extra DB hits — Cloudflare/R2 handles the PDF.
+      router.push(`/student/results/success/${termId}`);
     } catch {
-      setError("Could not download your result. Please try again.");
+      setError("Could not verify your result code. Please try again.");
     } finally {
       setIsLoading(false);
     }

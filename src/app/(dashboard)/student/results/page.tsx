@@ -18,15 +18,11 @@ import { ResultUnlockButton } from "../_components/result-unblock-button";
 import { gradeBandFor, type Grade } from "@/utils/score-utils";
 
 const GRADE_COLORS: Record<Grade, string> = {
-  "A*": "text-emerald-300 bg-emerald-950/80 border-emerald-700",
   A: "text-emerald-400 bg-emerald-950/60 border-emerald-800",
   B: "text-blue-400 bg-blue-950/60 border-blue-800",
   C: "text-sky-400 bg-sky-950/60 border-sky-800",
   D: "text-amber-400 bg-amber-950/60 border-amber-800",
-  E: "text-orange-400 bg-orange-950/60 border-orange-800",
   F: "text-red-400 bg-red-950/60 border-red-800",
-  G: "text-red-500 bg-red-950/60 border-red-900",
-  U: "text-red-600 bg-red-950/80 border-red-950",
 };
 
 function resolveGrade(avg: number) {

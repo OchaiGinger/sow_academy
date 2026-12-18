@@ -39,7 +39,6 @@ type R2Storage =
   | { kind: "s3"; client: S3Client; bucketName: string };
 
 type ResultPdfDownload =
-  | { kind: "stream"; body: ArrayBuffer; fileName: string }
   | { kind: "redirect"; url: string; fileName: string };
 
 const isProductionBuild = process.env.NEXT_PHASE === "phase-production-build";
@@ -111,6 +110,8 @@ export async function getResultPdf(key: string): Promise<ResultPdfDownload | nul
     throw new Error("Cloudflare R2 storage is not configured.");
   }
 
+  const publicBase = process.env.NEXT_PUBLIC_PDF_URL;
+
   if (storage.kind === "worker") {
     const object = await storage.bucket.get(key);
     if (!object) return null;
@@ -119,12 +120,22 @@ export async function getResultPdf(key: string): Promise<ResultPdfDownload | nul
       object.customMetadata?.fileName ||
       key.split("/").pop() ||
       "result.pdf";
-    const body =
-      object.body instanceof ArrayBuffer
-        ? object.body
-        : await new Response(object.body).arrayBuffer();
 
-    return { kind: "stream", body, fileName };
+    // Always redirect to the public R2/Cloudflare URL so Render never
+    // streams the PDF bytes through its own RAM.
+    if (publicBase) {
+      return {
+        kind: "redirect",
+        url: `${publicBase.replace(/\/$/, "")}/results/${key}`,
+        fileName,
+      };
+    }
+
+    return {
+      kind: "redirect",
+      url: `https://${storage.bucketName}.r2.cloudflarestorage.com/${key}`,
+      fileName,
+    };
   }
 
   let head;
@@ -158,18 +169,11 @@ export async function getResultPdf(key: string): Promise<ResultPdfDownload | nul
 }
 
 export function resultPdfDownloadResponse(download: ResultPdfDownload) {
-  if (download.kind === "redirect") {
-    return Response.json(
-      { downloadUrl: download.url },
-      { headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
-  return new Response(download.body, {
+  return new Response(null, {
+    status: 302,
     headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${safeFileName(download.fileName)}"`,
-      "Cache-Control": "private, no-store",
+      Location: download.url,
+      "Cache-Control": "private, no-store, no-transform",
     },
   });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -38,6 +38,28 @@ export default function LoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
+
+  // If this student already checked a result within the last 5 days, skip the
+  // login form and route them straight to the result PDF on the Cloudflare
+  // subdomain. This keeps them off Render (no DB, no Render RAM) and sends the
+  // heavy PDF serving straight to Cloudflare R2.
+  useEffect(() => {
+    const match = document.cookie
+      .split("; ")
+      .find((c) => c.startsWith("sow_result_last_term="));
+    if (match) {
+      const termId = match.split("=")[1];
+      if (termId) {
+        const pdfBase =
+          typeof process !== "undefined" &&
+          process.env.NEXT_PUBLIC_PDF_URL
+            ? process.env.NEXT_PUBLIC_PDF_URL
+            : window.location.origin;
+        window.location.href = `${pdfBase}/api/student/results/${encodeURIComponent(termId)}/pdf`;
+      }
+    }
+    // Runs once on mount to redirect returning students to their PDF.
+  }, []);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),

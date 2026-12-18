@@ -52,9 +52,9 @@ export function ResultUnlockButton({ termId, classId }: Props) {
         return;
       }
 
-      // Cookie is now set server-side — navigate to the result card.
-      // ⚠️  Path is singular "result", not "results"
-      router.push(`/student/results/${termId}`);
+      // Cookie is now set server-side — route to the success page which shows
+      // confetti then sends the student to the Cloudflare PDF subdomain.
+      router.push(`/student/results/success/${termId}`);
     });
   }
 

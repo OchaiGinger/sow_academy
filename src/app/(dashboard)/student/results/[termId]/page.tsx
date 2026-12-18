@@ -9,6 +9,7 @@ import { SignatureArea } from "@/components/report-card/signature-area";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { PrintButton } from "../../_components/print-button";
+import { ResultConfetti } from "../../_components/result-confetti";
 import { verifyResultAccessToken } from "@/lib/result-access";
 import { gradeBandFor } from "@/utils/score-utils";
 
@@ -141,11 +142,17 @@ export default async function StudentResultCardPage({
   const totalScore = termResult?.totalScore ?? computedTotal;
   const rank = termResult?.rank ?? null;
 
+  const nextTermDateRaw =
+    assessment?.nextTermBegins ?? term.nextTermDate;
   const nextTermDate =
-    (assessment?.nextTermBegins ?? term.nextTermDate)
-      ? new Date(
-          (assessment?.nextTermBegins ?? term.nextTermDate)!,
-        ).toDateString()
+    nextTermDateRaw
+      ? (() => {
+          try {
+            return new Date(nextTermDateRaw).toDateString();
+          } catch {
+            return "To Be Announced";
+          }
+        })()
       : "To Be Announced";
 
   const studentForComponents = {
@@ -337,6 +344,8 @@ export default async function StudentResultCardPage({
           </div>
         </div>
       </div>
+
+      <ResultConfetti termId={termId} />
     </>
   );
 }

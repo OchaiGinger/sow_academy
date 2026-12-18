@@ -10,15 +10,11 @@ import {
 import { gradeBandFor, type Grade, GRADE_BANDS, gradeDistribution } from "@/utils/score-utils";
 
 const GRADE_COLORS: Record<Grade, string> = {
-  "A*": "#059669",
   A: "#0d9488",
   B: "#2563eb",
   C: "#d97706",
   D: "#ea580c",
-  E: "#c2410c",
   F: "#dc2626",
-  G: "#991b1b",
-  U: "#7f1d1d",
 };
 
 export type ResultPdfData = {
@@ -407,9 +403,15 @@ function ResultPage({
       </View>
 
       <Text style={styles.footer}>
-        Next Term Begins:{" "}
+        Next Term Begins:{ " " }
         {result.nextTermDate
-          ? new Date(result.nextTermDate).toDateString()
+          ? (() => {
+              try {
+                return new Date(result.nextTermDate).toDateString();
+              } catch {
+                return "To Be Announced";
+              }
+            })()
           : "To Be Announced"}
         {"  ·  "}
         Official Result · {data.termLabel} · {data.school?.name ?? "School"}
