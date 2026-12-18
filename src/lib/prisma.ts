@@ -4,7 +4,9 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 const isProductionBuild = process.env.NEXT_PHASE === "phase-production-build";
 const isWorkerRuntime =
-  process.env.NODE_ENV === "production" && !isProductionBuild;
+  process.env.NODE_ENV === "production" &&
+  !isProductionBuild &&
+  process.env.CLOUDFLARE_WORKER === "true";
 const localRequestScope = {};
 const prismaClientsByRequest = new WeakMap<object, PrismaClient>();
 
