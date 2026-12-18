@@ -112,7 +112,7 @@ export async function getResultPdf(key: string, options?: { forceStream?: boolea
   }
 
   // Use Cloudflare Workers subdomain for public PDF access
-  const publicBase = process.env.NEXT_PUBLIC_PDF_URL || "https://sowa-academy.caudel.workers.dev";
+  const publicBase = process.env.NEXT_PUBLIC_PDF_URL || "https://sow-academy.caudel.workers.dev";
   const forceStream = options?.forceStream ?? false;
 
   if (storage.kind === "worker") {

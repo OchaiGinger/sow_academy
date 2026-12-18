@@ -45,6 +45,27 @@ export function ResultAccessModal({
         return;
       }
 
+      // Download PDF locally first from Cloudflare subdomain
+      const pdfBase =
+        typeof process !== "undefined" && process.env.NEXT_PUBLIC_PDF_URL
+          ? process.env.NEXT_PUBLIC_PDF_URL.replace(/\/$/, "")
+          : window.location.origin;
+      const pdfUrl = `${pdfBase}/api/student/results/${encodeURIComponent(termId)}/pdf`;
+
+      const response = await fetch(pdfUrl);
+      if (response.ok) {
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `Result_${termId}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      // Then navigate to success page
       router.push(`/student/results/success/${termId}`);
     } catch {
       setError("Could not verify your result code. Please try again.");

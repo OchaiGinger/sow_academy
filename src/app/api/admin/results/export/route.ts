@@ -42,7 +42,7 @@ export async function GET(request: Request) {
     const objectKey = studentResultPdfKey(termId, studentId);
     const publicBase =
       process.env.NEXT_PUBLIC_PDF_URL ||
-      "https://sowa-academy.caudel.workers.dev";
+      "https://sow-academy.caudel.workers.dev";
     const pdfUrl = `${publicBase.replace(/\/$/, "")}/results/${objectKey}`;
     return NextResponse.json({
       success: true,
@@ -91,7 +91,7 @@ export async function GET(request: Request) {
 
   const publicBase =
     process.env.NEXT_PUBLIC_PDF_URL ||
-    "https://sowa-academy.caudel.workers.dev";
+    "https://sow-academy.caudel.workers.dev";
   const pdfUrl = `${publicBase.replace(/\/$/, "")}/results/${objectKey}`;
 
   return NextResponse.json({
