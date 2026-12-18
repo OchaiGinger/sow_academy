@@ -10,12 +10,15 @@ import {
 import { gradeBandFor, type Grade, GRADE_BANDS, gradeDistribution } from "@/utils/score-utils";
 
 const GRADE_COLORS: Record<Grade, string> = {
-  A: "#059669",
+  "A*": "#059669",
+  A: "#0d9488",
   B: "#2563eb",
   C: "#d97706",
   D: "#ea580c",
   E: "#c2410c",
   F: "#dc2626",
+  G: "#991b1b",
+  U: "#7f1d1d",
 };
 
 export type ResultPdfData = {
@@ -34,6 +37,8 @@ export type ResultPdfData = {
     studentName: string;
     admissionNo: string;
     className: string;
+    totalInClass: number;
+    sessionName: string;
     totalScore: number;
     average: number;
     rank: number;
@@ -125,6 +130,10 @@ const styles = StyleSheet.create({
   },
   reportLabel: { fontSize: 6, fontWeight: 700, textTransform: "uppercase", letterSpacing: 2, color: "#94a3b8" },
   studentNameBar: { fontSize: 7, fontWeight: 700, textTransform: "uppercase", color: "#fff" },
+  studentInfoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 8, paddingHorizontal: 4 },
+  studentInfoItem: { flex: 1, minWidth: 100 },
+  studentInfoLabel: { fontSize: 5, textTransform: "uppercase", letterSpacing: 1, color: "#64748b", marginBottom: 2 },
+  studentInfoValue: { fontSize: 8, fontWeight: 700, color: "#1e293b" },
   tableSection: { marginBottom: 8 },
   gradeDistRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 },
   gradeDistLabel: { fontSize: 6, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#334155" },
@@ -241,6 +250,25 @@ function ResultPage({
       <View style={styles.nameBar}>
         <Text style={styles.reportLabel}>Student Report Card</Text>
         <Text style={styles.studentNameBar}>{result.studentName}</Text>
+      </View>
+
+      <View style={styles.studentInfoGrid}>
+        <View style={styles.studentInfoItem}>
+          <Text style={styles.studentInfoLabel}>Class</Text>
+          <Text style={styles.studentInfoValue}>{result.className}</Text>
+        </View>
+        <View style={styles.studentInfoItem}>
+          <Text style={styles.studentInfoLabel}>Session</Text>
+          <Text style={styles.studentInfoValue}>{result.sessionName || "—"}</Text>
+        </View>
+        <View style={styles.studentInfoItem}>
+          <Text style={styles.studentInfoLabel}>Total in Class</Text>
+          <Text style={styles.studentInfoValue}>{result.totalInClass ?? 0}</Text>
+        </View>
+        <View style={styles.studentInfoItem}>
+          <Text style={styles.studentInfoLabel}>Admission No</Text>
+          <Text style={styles.studentInfoValue}>{result.admissionNo}</Text>
+        </View>
       </View>
 
       <View style={styles.tableSection}>

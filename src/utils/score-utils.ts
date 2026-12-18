@@ -19,12 +19,15 @@ export interface ScoreRowWithTotals extends ScoreRow {
 }
 
 export const GRADE_BANDS = [
-  { grade: "A", min: 90, max: 100, remark: "Excellent" },
-  { grade: "B", min: 70, max: 89, remark: "Very Good" },
-  { grade: "C", min: 60, max: 69, remark: "Credit" },
-  { grade: "D", min: 50, max: 59, remark: "Pass" },
-  { grade: "E", min: 40, max: 49, remark: "Poor" },
-  { grade: "F", min: 0, max: 39, remark: "Fail" },
+  { grade: "A*", min: 90, max: 100, remark: "Outstanding" },
+  { grade: "A", min: 80, max: 89, remark: "Excellent" },
+  { grade: "B", min: 70, max: 79, remark: "Very Good" },
+  { grade: "C", min: 60, max: 69, remark: "Good" },
+  { grade: "D", min: 50, max: 59, remark: "Satisfactory" },
+  { grade: "E", min: 40, max: 49, remark: "Pass" },
+  { grade: "F", min: 30, max: 39, remark: "Weak" },
+  { grade: "G", min: 20, max: 29, remark: "Very Weak" },
+  { grade: "U", min: 0, max: 19, remark: "Ungraded" },
 ] as const;
 
 export type Grade = (typeof GRADE_BANDS)[number]["grade"];
@@ -83,14 +86,18 @@ export function buildPositionMap(
 // ─── Grade badge colour ───────────────────────────────────────────────────────
 
 export function gradeColor(grade: string): string {
-  if (grade.startsWith("A"))
+  if (grade === "A*")
     return "bg-emerald-500/20 text-emerald-300 border-emerald-600/40";
-  if (grade.startsWith("B"))
+  if (grade === "A")
+    return "bg-emerald-500/20 text-emerald-300 border-emerald-600/40";
+  if (grade === "B")
     return "bg-sky-500/20 text-sky-300 border-sky-600/40";
-  if (grade.startsWith("C"))
+  if (grade === "C")
     return "bg-yellow-500/20 text-yellow-300 border-yellow-600/40";
-  if (grade.startsWith("D") || grade.startsWith("E"))
+  if (grade === "D" || grade === "E")
     return "bg-orange-500/20 text-orange-300 border-orange-600/40";
+  if (grade === "F" || grade === "G")
+    return "bg-red-500/20 text-red-300 border-red-600/40";
   return "bg-red-500/20 text-red-300 border-red-600/40";
 }
 

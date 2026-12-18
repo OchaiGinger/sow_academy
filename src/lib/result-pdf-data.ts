@@ -27,25 +27,28 @@ export async function getFinalizedResultPdfData(
       },
       include: {
         term: { include: { session: true } },
-            student: {
+        student: {
+          include: {
+            user: { select: { name: true } },
+            class: {
               include: {
-                user: { select: { name: true } },
-                class: {
-                  include: {
-                    formMasters: {
-                      include: { teacher: { include: { user: { select: { name: true } } } } },
-                      take: 1,
-                    },
-                  },
+                formMasters: {
+                  include: { teacher: { include: { user: { select: { name: true } } } } },
+                  take: 1,
                 },
-                scores: {
-                  where: { termId },
-                  include: { classSubject: { include: { subject: true } } },
-                  orderBy: { classSubject: { subject: { name: "asc" } } },
+                students: {
+                  select: { id: true },
                 },
-                assessments: { where: { termId }, take: 1 },
               },
             },
+            scores: {
+              where: { termId },
+              include: { classSubject: { include: { subject: true } } },
+              orderBy: { classSubject: { subject: { name: "asc" } } },
+            },
+            assessments: { where: { termId }, take: 1 },
+          },
+        },
       },
       orderBy: [
         { student: { class: { name: "asc" } } },
@@ -66,10 +69,13 @@ export async function getFinalizedResultPdfData(
       const { student } = termResult;
       const assessment = student.assessments[0];
       const formMaster = student.class?.formMasters?.[0]?.teacher;
+      const totalInClass = student.class?.students?.length ?? 0;
       return {
         studentName: student.user.name,
         admissionNo: student.admissionNo,
         className: student.class.name,
+        totalInClass,
+        sessionName: term?.session?.name ?? "",
         totalScore: termResult.totalScore,
         average: termResult.average,
         rank: termResult.rank,
