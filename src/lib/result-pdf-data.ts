@@ -86,6 +86,7 @@ export async function getFinalizedResultPdfData(
         formMasterId: formMaster?.id ?? null,
         nextTermDate: term.nextTermDate,
         photo: student.photo,
+        formMasterSignature: termResult.signatureData,
         subjects: student.scores.map((score) => {
           const caTotal = score.assignment1 + score.assignment2 + score.test1 + score.test2 + score.test3;
           return {

@@ -47,6 +47,7 @@ export type ResultPdfData = {
     formMasterId: string | null;
     nextTermDate: Date | string | null;
     photo: string | null;
+    formMasterSignature: string | null;
     subjects: Array<{
       name: string;
       assignment1: number;
@@ -64,47 +65,53 @@ export type ResultPdfData = {
 
 const styles = StyleSheet.create({
   page: { padding: 24, fontFamily: "Helvetica", fontSize: 8, color: "#172033" },
-  accentBar: { height: 3, backgroundColor: "#0f172a", marginTop: -24, marginBottom: 16, marginLeft: -24, marginRight: -24 },
+  accentBarTop: { height: 1.5, backgroundColor: "#0f172a", marginTop: -24, marginBottom: 0, marginLeft: -24, marginRight: -24 },
+  accentBarMid: { height: 1.5, backgroundColor: "#334155", marginTop: 0, marginBottom: 0, marginLeft: -24, marginRight: -24 },
+  accentBarBot: { height: 1.5, backgroundColor: "#059669", marginTop: 0, marginBottom: 16, marginLeft: -24, marginRight: -24 },
   header: { flexDirection: "row", alignItems: "center", marginBottom: 12, paddingHorizontal: 8 },
   logoContainer: {
-    width: 56,
-    height: 56,
-    border: "1 solid #cbd5e1",
-    borderRadius: 8,
+    width: 60,
+    height: 60,
+    border: "2 solid #cbd5e1",
+    borderRadius: 12,
     marginRight: 16,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "#fff",
   },
-  logo: { width: 48, height: 48 },
+  logo: { width: 52, height: 52 },
   schoolInfo: { flex: 1 },
-  schoolName: { fontSize: 14, fontWeight: 700, textTransform: "uppercase", color: "#0f172a" },
+  schoolName: { fontSize: 16, fontWeight: 700, textTransform: "uppercase", color: "#0f172a" },
   motto: { fontSize: 7, fontStyle: "italic", color: "#059669", marginTop: 2 },
   schoolDetails: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4, fontSize: 6, color: "#64748b" },
   studentPhotoContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    border: "1 solid #cbd5e1",
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    border: "2 solid #059669",
     marginLeft: 16,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f1f5f9",
+    backgroundColor: "#ecfdf5",
   },
-  studentPhoto: { width: 56, height: 56, borderRadius: 28 },
-  studentInitials: { fontSize: 18, fontWeight: 700, color: "#64748b" },
+  studentPhoto: { width: 60, height: 60, borderRadius: 30 },
+  studentInitials: { fontSize: 20, fontWeight: 700, color: "#059669" },
   gradeBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: 12,
-    border: "1 solid #cbd5e1",
+    width: 76,
+    height: 76,
+    borderRadius: 16,
+    border: "2 solid #cbd5e1",
     marginLeft: 16,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "#f8fafc",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
   },
-  gradeLetter: { fontSize: 24, fontWeight: 700 },
-  gradePercent: { fontSize: 8, fontWeight: 700, color: "#64748b" },
+  gradeLetter: { fontSize: 28, fontWeight: 700 },
+  gradePercent: { fontSize: 9, fontWeight: 700, color: "#64748b" },
   gradeLabel: { fontSize: 5, textTransform: "uppercase", letterSpacing: 2, fontWeight: 700, color: "#94a3b8" },
   nameBar: {
     flexDirection: "row",
@@ -131,7 +138,7 @@ const styles = StyleSheet.create({
     fontSize: 6,
     fontWeight: 700,
   },
-  tableRow: { flexDirection: "row", borderBottom: "0.5 solid #e2e8f0", paddingVertical: 3, paddingHorizontal: 4, fontSize: 7 },
+  tableRow: { flexDirection: "row", borderBottom: "1 solid #e2e8f0", paddingVertical: 3, paddingHorizontal: 4, fontSize: 7 },
   colSubject: { width: "22%" },
   colScore: { width: "8%", textAlign: "center" },
   colCATotal: { width: "8%", textAlign: "center", fontWeight: 700, color: "#059669", backgroundColor: "#ecfdf5" },
@@ -139,23 +146,24 @@ const styles = StyleSheet.create({
   colTotal: { width: "9%", textAlign: "center", fontWeight: 700, backgroundColor: "#f8fafc" },
   colGrade: { width: "8%", textAlign: "center", fontWeight: 700 },
   summary: { flexDirection: "row", marginTop: 10, marginBottom: 10 },
-  summaryItem: { flex: 1, border: "0.5 solid #cbd5e1", padding: 6, marginHorizontal: 2 },
+  summaryItem: { flex: 1, border: "1 solid #cbd5e1", padding: 6, marginHorizontal: 2 },
   summaryLabel: { fontSize: 5, textTransform: "uppercase", color: "#64748b" },
   summaryValue: { fontSize: 9, fontWeight: 700, marginTop: 2 },
   sectionTitle: { marginTop: 8, marginBottom: 4, fontSize: 6, fontWeight: 700, textTransform: "uppercase", color: "#334155" },
   behaviorGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  behaviorItem: { flex: 1, minWidth: 80, border: "0.5 solid #cbd5e1", padding: 6 },
+  behaviorItem: { flex: 1, minWidth: 80, border: "1 solid #cbd5e1", padding: 6, borderRadius: 6 },
   behaviorLabel: { fontSize: 5, color: "#64748b" },
   behaviorValue: { fontSize: 8, fontWeight: 700, marginTop: 2 },
-  remarksCard: { border: "0.5 solid #cbd5e1", padding: 8, minHeight: 40 },
+  remarksCard: { border: "1 solid #cbd5e1", padding: 8, minHeight: 40, borderRadius: 6 },
   remarksText: { fontSize: 7, lineHeight: 1.3, color: "#334155" },
   signatureArea: { flexDirection: "row", marginTop: 16, gap: 16 },
   signatureColumn: { flex: 1 },
   signatureLabel: { fontSize: 6, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#64748b", marginBottom: 4 },
-  signatureLine: { borderTop: "1 solid #334155", height: 32, justifyContent: "center" },
+  signatureLine: { borderTop: "2 solid #334155", height: 40, justifyContent: "center", alignItems: "center" },
   signatureName: { fontSize: 8, fontWeight: 700, color: "#1e293b" },
   signatureRole: { fontSize: 6, textTransform: "uppercase", color: "#64748b" },
   signaturePending: { fontSize: 6, fontStyle: "italic", color: "#f59e0b" },
+  signatureImage: { width: 120, height: 40, maxWidth: "100%" },
   stampContainer: { flexDirection: "row", alignItems: "center", gap: 8 },
   stampImage: { width: 48, height: 48 },
   stampFallback: {
@@ -172,7 +180,7 @@ const styles = StyleSheet.create({
   stampName: { fontSize: 8, fontWeight: 700, color: "#1e293b" },
   stampRole: { fontSize: 6, textTransform: "uppercase", color: "#64748b" },
   stampSealed: { fontSize: 6, fontWeight: 600, color: "#059669", marginTop: 2 },
-  footer: { marginTop: 12, paddingTop: 6, borderTop: "0.5 solid #cbd5e1", textAlign: "center", fontSize: 6, color: "#64748b" },
+  footer: { marginTop: 12, paddingTop: 6, borderTop: "1 solid #cbd5e1", textAlign: "center", fontSize: 6, color: "#64748b" },
 });
 
 function ResultPage({
@@ -192,7 +200,9 @@ function ResultPage({
 
   return (
     <Page size="A4" style={styles.page}>
-      <View style={styles.accentBar} />
+      <View style={styles.accentBarTop} />
+      <View style={styles.accentBarMid} />
+      <View style={styles.accentBarBot} />
 
       <View style={styles.header}>
         <View style={styles.logoContainer}>
@@ -331,9 +341,15 @@ function ResultPage({
         <View style={styles.signatureColumn}>
           <Text style={styles.signatureLabel}>Form Master&apos;s Signature</Text>
           <View style={styles.signatureLine}>
-            <Text style={styles.signatureName}>{result.formMasterName ?? "Class Teacher"}</Text>
-            <Text style={styles.signatureRole}>Form Master</Text>
-            {!result.stampedAt && <Text style={styles.signaturePending}>Awaiting signature&hellip;</Text>}
+            {result.formMasterSignature ? (
+              <Image src={result.formMasterSignature} style={styles.signatureImage} />
+            ) : (
+              <>
+                <Text style={styles.signatureName}>{result.formMasterName ?? "Class Teacher"}</Text>
+                <Text style={styles.signatureRole}>Form Master</Text>
+                {!result.stampedAt && <Text style={styles.signaturePending}>Awaiting signature&hellip;</Text>}
+              </>
+            )}
           </View>
         </View>
 
