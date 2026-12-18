@@ -18,6 +18,14 @@ function safeFilePart(value: string) {
 }
 
 export async function GET(request: Request) {
+  // Admin export queries the DB (Prisma/Hyperdrive) which needs Node.js crypto.
+  // Cloudflare Workers doesn't support that — run export on Render instead.
+  if (process.env.CLOUDFLARE_WORKER === "true") {
+    return NextResponse.json(
+      { error: "Admin export not available on Cloudflare. Use Render URL." },
+      { status: 503 },
+    );
+  }
   const denied = await authorizeApiRole(["ADMIN", "SUPER_ADMIN"]);
   if (denied) return denied;
 
