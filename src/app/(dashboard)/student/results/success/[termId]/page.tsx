@@ -5,10 +5,6 @@ import { headers, cookies } from "next/headers";
 import { db } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { verifyResultAccessToken } from "@/lib/result-access";
-import {
-  getResultPdf,
-  studentResultPdfKey,
-} from "@/lib/result-pdf-r2";
 import { SuccessPageContent } from "./success-page-content";
 
 export default async function ResultSuccessPage({
@@ -43,24 +39,12 @@ export default async function ResultSuccessPage({
     redirect("/student/results");
   }
 
-  const objectKey = studentResultPdfKey(termId, student.id);
-  let pdfUrl: string | null = null;
-  try {
-    const cached = await getResultPdf(objectKey, { forceStream: true });
-    if (cached?.kind === "redirect") {
-      pdfUrl = cached.url;
-    }
-  } catch {
-    pdfUrl = null;
-  }
-
   const fileName = `Result_${student.admissionNo.replace(/[^a-zA-Z0-9_-]+/g, "_")}.pdf`;
   const admissionDisplay = student.admissionNo.replace(/[^A-Z0-9]+/g, "/").replace(/^\/+|\/+$/g, "") || student.admissionNo;
 
-  const publicBase =
-    typeof process !== "undefined" && process.env.NEXT_PUBLIC_PDF_URL
-      ? process.env.NEXT_PUBLIC_PDF_URL.replace(/\/$/, "")
-      : "https://sow-academy.caudel.workers.dev";
+  // Use the Render PDF route (streams directly from R2, works) instead of the
+  // Cloudflare Workers subdomain which doesn't route /results/*.
+  const pdfUrl = `/api/student/results/${encodeURIComponent(termId)}/pdf`;
 
   return (
     <SuccessPageContent
@@ -69,7 +53,6 @@ export default async function ResultSuccessPage({
       admissionDisplay={admissionDisplay}
       fileName={fileName}
       pdfUrl={pdfUrl}
-      workerBase={publicBase}
     />
   );
 }

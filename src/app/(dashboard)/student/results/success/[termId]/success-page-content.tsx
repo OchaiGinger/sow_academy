@@ -1,7 +1,6 @@
 // app/(dashboard)/student/results/success/[termId]/success-page-content.tsx
 "use client";
 
-import { useEffect, useState } from "react";
 import { ResultConfetti } from "../../../_components/result-confetti";
 
 export function SuccessPageContent({
@@ -10,29 +9,13 @@ export function SuccessPageContent({
   admissionDisplay,
   fileName,
   pdfUrl,
-  workerBase,
 }: {
   termId: string;
   admissionNo: string;
   admissionDisplay: string;
   fileName: string;
   pdfUrl: string | null;
-  workerBase: string;
 }) {
-  const [countdown, setCountdown] = useState(5);
-
-  useEffect(() => {
-    if (countdown <= 0) {
-      const successUrl = `${workerBase}/success/${encodeURIComponent(termId)}`;
-      window.location.href = successUrl;
-      return;
-    }
-    const timer = setInterval(() => {
-      setCountdown((c) => (c <= 1 ? 0 : c - 1));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [countdown, termId, workerBase]);
-
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-bg-surface p-6 text-center">
       <ResultConfetti termId={termId} />
@@ -74,10 +57,6 @@ export function SuccessPageContent({
             Open in new tab
           </a>
         )}
-
-        <p className="mt-4 text-[10px] text-text-tertiary">
-          Redirecting to Cloudflare in <span id="countdown">{countdown}</span>s…
-        </p>
       </div>
     </div>
   );
