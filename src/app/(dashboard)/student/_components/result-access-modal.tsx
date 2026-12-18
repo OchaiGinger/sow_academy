@@ -45,31 +45,26 @@ export function ResultAccessModal({
         return;
       }
 
-      // Download PDF locally first from Cloudflare subdomain
-      const pdfBase =
-        typeof process !== "undefined" && process.env.NEXT_PUBLIC_PDF_URL
-          ? process.env.NEXT_PUBLIC_PDF_URL.replace(/\/$/, "")
-          : window.location.origin;
-      const pdfUrl = `${pdfBase}/api/student/results/${encodeURIComponent(termId)}/pdf`;
-
-      const response = await fetch(pdfUrl);
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `Result_${termId}.pdf`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
-      } else {
-        const err = await response.json().catch(() => ({ error: "PDF download failed" }));
-        setError(err.error ?? "Could not download PDF.");
-        return;
+      // Download PDF directly from Cloudflare Workers subdomain (R2) — no DB hit
+      if (verified.pdfUrl) {
+        const response = await fetch(verified.pdfUrl);
+        if (response.ok) {
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = verified.fileName ?? `Result_${termId}.pdf`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          URL.revokeObjectURL(url);
+        } else {
+          setError("Could not download PDF from storage.");
+          return;
+        }
       }
 
-      // Then navigate to success page
+      // Then navigate to success page (embeds same PDF)
       router.push(`/student/results/success/${termId}`);
     } catch (err: unknown) {
       console.error("[downloadResult] error:", err);

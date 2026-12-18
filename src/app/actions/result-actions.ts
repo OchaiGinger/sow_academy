@@ -9,7 +9,7 @@ import {
   generateStudentResultCode,
   resultCodesMatch,
 } from "@/lib/result-access";
-import { invalidateTermResultPdfs } from "@/lib/result-pdf-r2";
+import { invalidateTermResultPdfs, studentResultPdfKey } from "@/lib/result-pdf-r2";
 
 export async function getStudentReportData(studentId: string) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -54,7 +54,7 @@ export async function verifyResultCode(
 
     const student = await db.student.findUnique({
       where: { userId: session.user.id },
-      select: { id: true, classId: true, resultSerial: true },
+      select: { id: true, classId: true, resultSerial: true, admissionNo: true },
     });
     if (!student || student.classId !== classId) {
       return { success: false, error: "Invalid result access details." };
@@ -88,8 +88,6 @@ export async function verifyResultCode(
       maxAge: fiveDays,
       sameSite: "lax",
     });
-    // Remember that this student already checked this term for 5 days so the
-    // login entry can route them straight to the PDF instead of re-checking.
     cookieStore.set("sow_result_last_term", termId, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -98,7 +96,13 @@ export async function verifyResultCode(
       sameSite: "lax",
     });
 
-    return { success: true };
+    // Return direct PDF URL from Cloudflare Workers subdomain (R2)
+    const publicBase =
+      process.env.NEXT_PUBLIC_PDF_URL || "https://sow-academy.caudel.workers.dev";
+    const objectKey = studentResultPdfKey(termId, student.id);
+    const pdfUrl = `${publicBase.replace(/\/$/, "")}/results/${objectKey}`;
+
+    return { success: true, pdfUrl, fileName: `Result_${student.admissionNo.replace(/[^a-zA-Z0-9_-]+/g, "_")}.pdf` };
   } catch (error) {
     console.error("[verifyResultCode]", error);
     return { success: false, error: "An unexpected error occurred." };
