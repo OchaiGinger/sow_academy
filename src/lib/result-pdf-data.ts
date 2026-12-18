@@ -7,7 +7,16 @@ export async function getFinalizedResultPdfData(
 ): Promise<ResultPdfData> {
   const [school, termResults] = await Promise.all([
     db.school.findFirst({
-      select: { name: true, address: true, phone: true, principalName: true },
+      select: {
+        name: true,
+        address: true,
+        phone: true,
+        website: true,
+        motto: true,
+        logoUrl: true,
+        stampUrl: true,
+        principalName: true,
+      },
     }),
     db.termResult.findMany({
       where: {
@@ -21,7 +30,15 @@ export async function getFinalizedResultPdfData(
         student: {
           include: {
             user: { select: { name: true } },
-            class: { select: { name: true } },
+            class: {
+              select: { name: true },
+              include: {
+                formMasters: {
+                  include: { teacher: { include: { user: { select: { name: true } } } } },
+                  take: 1,
+                },
+              },
+            },
             scores: {
               where: { termId },
               include: { classSubject: { include: { subject: true } } },
@@ -49,6 +66,7 @@ export async function getFinalizedResultPdfData(
     results: termResults.map((termResult) => {
       const { student } = termResult;
       const assessment = student.assessments[0];
+      const formMaster = student.class?.formMasters?.[0]?.teacher;
       return {
         studentName: student.user.name,
         admissionNo: student.admissionNo,
@@ -64,6 +82,10 @@ export async function getFinalizedResultPdfData(
         conduct: assessment?.conduct ?? termResult.conduct ?? "",
         remark: assessment?.formMasterRemark ?? termResult.fmRemark ?? "",
         stampedAt: termResult.stampedAt,
+        formMasterName: formMaster?.user?.name ?? null,
+        formMasterId: formMaster?.id ?? null,
+        nextTermDate: term.nextTermDate,
+        photo: student.photo,
         subjects: student.scores.map((score) => ({
           name: score.classSubject.subject.name,
           assignment1: score.assignment1,
