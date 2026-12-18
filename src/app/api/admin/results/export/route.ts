@@ -72,11 +72,6 @@ export async function GET(request: Request) {
 
   await putResultPdf(objectKey, pdf, fileName);
 
-  await db.termResult.update({
-    where: { studentId_termId: { studentId, termId } },
-    data: { pdfGenerated: true, pdfGeneratedAt: new Date() },
-  });
-
   const publicBase =
     process.env.NEXT_PUBLIC_PDF_URL ||
     "https://sowa-academy.caudel.workers.dev";
