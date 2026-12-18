@@ -45,27 +45,18 @@ export function ResultAccessModal({
         return;
       }
 
-      // Download PDF directly from Cloudflare Workers subdomain (R2) — no DB hit
-      if (verified.pdfUrl) {
-        const response = await fetch(verified.pdfUrl);
-        if (response.ok) {
-          const blob = await response.blob();
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = verified.fileName ?? `Result_${termId}.pdf`;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          URL.revokeObjectURL(url);
-        } else {
-          setError("Could not download PDF from storage.");
-          return;
-        }
+      // Navigate to PDF route — it generates on-demand if needed,
+      // then redirects to Cloudflare Workers subdomain for download.
+      // This triggers the browser's native PDF download.
+      const pdfUrl = verified.pdfUrl;
+      if (pdfUrl) {
+        window.location.href = pdfUrl;
       }
 
-      // Then navigate to success page (embeds same PDF)
-      router.push(`/student/results/success/${termId}`);
+      // Then navigate to success page (embeds the same PDF)
+      setTimeout(() => {
+        router.push(`/student/results/success/${termId}`);
+      }, 500);
     } catch (err: unknown) {
       console.error("[downloadResult] error:", err);
       const message = err instanceof Error ? err.message : "Could not verify your result code. Please try again.";

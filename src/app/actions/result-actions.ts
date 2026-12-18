@@ -9,7 +9,7 @@ import {
   generateStudentResultCode,
   resultCodesMatch,
 } from "@/lib/result-access";
-import { invalidateTermResultPdfs, studentResultPdfKey } from "@/lib/result-pdf-r2";
+import { invalidateTermResultPdfs } from "@/lib/result-pdf-r2";
 
 export async function getStudentReportData(studentId: string) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -96,13 +96,12 @@ export async function verifyResultCode(
       sameSite: "lax",
     });
 
-    // Return direct PDF URL from Cloudflare Workers subdomain (R2)
-    const publicBase =
-      process.env.NEXT_PUBLIC_PDF_URL || "https://sow-academy.caudel.workers.dev";
-    const objectKey = studentResultPdfKey(termId, student.id);
-    const pdfUrl = `${publicBase.replace(/\/$/, "")}/results/${objectKey}`;
+    // Return the student PDF route URL — it generates on-demand if not in R2,
+    // then redirects to Cloudflare Workers subdomain.
+    const pdfUrl = `/api/student/results/${encodeURIComponent(termId)}/pdf`;
+    const fileName = `Result_${student.admissionNo.replace(/[^a-zA-Z0-9_-]+/g, "_")}.pdf`;
 
-    return { success: true, pdfUrl, fileName: `Result_${student.admissionNo.replace(/[^a-zA-Z0-9_-]+/g, "_")}.pdf` };
+    return { success: true, pdfUrl, fileName };
   } catch (error) {
     console.error("[verifyResultCode]", error);
     return { success: false, error: "An unexpected error occurred." };
