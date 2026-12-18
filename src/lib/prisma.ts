@@ -8,9 +8,9 @@ const isWorkerRuntime =
   !isProductionBuild &&
   process.env.CLOUDFLARE_WORKER === "true";
 const poolOptions = {
-  max: 5,
-  idleTimeoutMillis: 10_000,
-  connectionTimeoutMillis: 5_000,
+  max: 15,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 10_000,
 };
 const localRequestScope = {};
 const prismaClientsByRequest = new WeakMap<object, PrismaClient>();
