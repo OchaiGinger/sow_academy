@@ -8,7 +8,8 @@ import {
   putResultPdf,
   studentResultPdfKey,
 } from "@/lib/result-pdf-r2";
-import { zip } from "fflate";
+import { ZipArchive } from "archiver";
+import { PassThrough } from "stream";
 
 export const runtime = "nodejs";
 const BATCH_SIZE = 5;
@@ -43,8 +44,10 @@ export async function GET(request: Request) {
     );
   }
 
-  // Collect all PDFs first, then zip them
-  const pdfs: Array<{ name: string; data: Uint8Array }> = [];
+  const zipName = `Finalized_Results_${termId}.zip`;
+  const stream = new PassThrough();
+  const archive = new ZipArchive({ zlib: { level: 6 } });
+  archive.pipe(stream);
 
   let cursor: { id: string } | undefined;
 
@@ -91,39 +94,29 @@ export async function GET(request: Request) {
           await putResultPdf(objectKey, pdfData, fileName);
         }
 
-        pdfs.push({ name: fileName, data: pdfData });
+        // Stream each PDF into the zip immediately — never buffer all PDFs in RAM
+        archive.append(Buffer.from(pdfData), { name: fileName });
       }
 
       cursor = { id: batch[batch.length - 1].id };
     }
 
-    // Create zip using fflate (Web-compatible)
-    const zipFiles: Record<string, Uint8Array> = {};
-    for (const pdf of pdfs) {
-      zipFiles[pdf.name] = pdf.data;
-    }
-
-    const zipData = await new Promise<Uint8Array>((resolve, reject) => {
-      zip(zipFiles, (err, data) => {
-        if (err) reject(err);
-        else resolve(data!);
-      });
-    });
-
-    const zipName = `Finalized_Results_${termId}.zip`;
-    return new Response(zipData as unknown as ReadableStream<Uint8Array>, {
-      headers: {
-        "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="${zipName}"`,
-        "Cache-Control": "private, no-store",
-      },
-    });
-
+    archive.finalize();
   } catch (error) {
     console.error("Failed to export individual student PDFs:", error);
+    archive.destroy();
+    stream.end();
     return NextResponse.json(
       { error: "Failed to generate ZIP export." },
       { status: 500 },
     );
   }
+
+  return new Response(stream as unknown as ReadableStream<Uint8Array>, {
+    headers: {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="${zipName}"`,
+      "Cache-Control": "private, no-store",
+    },
+  });
 }
