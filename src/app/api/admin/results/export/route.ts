@@ -43,7 +43,7 @@ export async function GET(request: Request) {
     const publicBase =
       process.env.NEXT_PUBLIC_PDF_URL ||
       "https://sow-academy.caudel.workers.dev";
-    const pdfUrl = `${publicBase.replace(/\/$/, "")}/results/${objectKey}`;
+  const pdfUrl = `${publicBase.replace(/\/$/, "")}/${objectKey}`;
     return NextResponse.json({
       success: true,
       alreadyExists: true,

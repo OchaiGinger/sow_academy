@@ -137,7 +137,7 @@ export async function getResultPdf(key: string, options?: { forceStream?: boolea
     // For client-side, redirect to Cloudflare Workers subdomain
     return {
       kind: "redirect",
-      url: `${publicBase.replace(/\/$/, "")}/results/${key}`,
+      url: `${publicBase.replace(/\/$/, "")}/${key}`,
       fileName,
     };
   }
@@ -176,7 +176,7 @@ export async function getResultPdf(key: string, options?: { forceStream?: boolea
   if (publicBase) {
     return {
       kind: "redirect",
-      url: `${publicBase.replace(/\/$/, "")}/results/${key}`,
+      url: `${publicBase.replace(/\/$/, "")}/${key}`,
       fileName,
     };
   }
