@@ -5,9 +5,9 @@ const browserUrl =
 
 export const authClient = createAuthClient({
   baseURL:
+    browserUrl ??
     process.env.NEXT_PUBLIC_APP_URL ??
     process.env.BETTER_AUTH_URL ??
-    browserUrl ??
     "http://localhost:3000",
 });
 

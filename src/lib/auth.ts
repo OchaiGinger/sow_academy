@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { db, getPrismaRequestScope } from "@/lib/prisma";
-import { getAppUrl } from "@/lib/app-url";
+import { getAppUrl, normalizeAppUrl } from "@/lib/app-url";
 
 const baseURL = getAppUrl();
 
@@ -40,9 +40,12 @@ const createAuth = () =>
       },
     },
 
-    trustedOrigins: [baseURL, process.env.NEXT_PUBLIC_APP_URL].filter(
-      (origin): origin is string => Boolean(origin),
-    ),
+    trustedOrigins: [
+      baseURL,
+      process.env.NEXT_PUBLIC_APP_URL
+        ? normalizeAppUrl(process.env.NEXT_PUBLIC_APP_URL)
+        : undefined,
+    ].filter((origin): origin is string => Boolean(origin)),
   });
 
 type Auth = ReturnType<typeof createAuth>;
