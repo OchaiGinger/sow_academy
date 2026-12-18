@@ -39,6 +39,7 @@ type R2Storage =
   | { kind: "s3"; client: S3Client; bucketName: string };
 
 type ResultPdfDownload =
+  | { kind: "stream"; body: ArrayBuffer; fileName: string }
   | { kind: "redirect"; url: string; fileName: string };
 
 const isProductionBuild = process.env.NEXT_PHASE === "phase-production-build";
@@ -104,13 +105,15 @@ function safeFileName(fileName: string) {
   return fileName.replace(/[\r\n"\\]/g, "_");
 }
 
-export async function getResultPdf(key: string): Promise<ResultPdfDownload | null> {
+export async function getResultPdf(key: string, options?: { forceStream?: boolean }): Promise<ResultPdfDownload | null> {
   const storage = getStorage();
   if (!storage) {
     throw new Error("Cloudflare R2 storage is not configured.");
   }
 
-  const publicBase = process.env.NEXT_PUBLIC_PDF_URL;
+  // Use Cloudflare Workers subdomain for public PDF access
+  const publicBase = process.env.NEXT_PUBLIC_PDF_URL || "https://sowa-academy.caudel.workers.dev";
+  const forceStream = options?.forceStream ?? false;
 
   if (storage.kind === "worker") {
     const object = await storage.bucket.get(key);
@@ -121,19 +124,20 @@ export async function getResultPdf(key: string): Promise<ResultPdfDownload | nul
       key.split("/").pop() ||
       "result.pdf";
 
-    // Always redirect to the public R2/Cloudflare URL so Render never
-    // streams the PDF bytes through its own RAM.
-    if (publicBase) {
-      return {
-        kind: "redirect",
-        url: `${publicBase.replace(/\/$/, "")}/results/${key}`,
-        fileName,
-      };
+    const body =
+      object.body instanceof ArrayBuffer
+        ? object.body
+        : await new Response(object.body).arrayBuffer();
+
+    // For server-side (export, etc.), stream directly
+    if (forceStream) {
+      return { kind: "stream", body, fileName };
     }
 
+    // For client-side, redirect to Cloudflare Workers subdomain
     return {
       kind: "redirect",
-      url: `https://${storage.bucketName}.r2.cloudflarestorage.com/${key}`,
+      url: `${publicBase.replace(/\/$/, "")}/results/${key}`,
       fileName,
     };
   }
@@ -155,6 +159,16 @@ export async function getResultPdf(key: string): Promise<ResultPdfDownload | nul
 
   const fileName =
     head.Metadata?.filename || key.split("/").pop() || "result.pdf";
+
+  // Use Cloudflare Workers subdomain for public access if configured
+  if (publicBase) {
+    return {
+      kind: "redirect",
+      url: `${publicBase.replace(/\/$/, "")}/results/${key}`,
+      fileName,
+    };
+  }
+
   const url = await getSignedUrl(
     storage.client,
     new GetObjectCommand({
@@ -169,11 +183,22 @@ export async function getResultPdf(key: string): Promise<ResultPdfDownload | nul
 }
 
 export function resultPdfDownloadResponse(download: ResultPdfDownload) {
-  return new Response(null, {
-    status: 302,
+  if (download.kind === "redirect") {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: download.url,
+        "Cache-Control": "private, no-store, no-transform",
+      },
+    });
+  }
+
+  // Stream the PDF directly
+  return new Response(download.body, {
     headers: {
-      Location: download.url,
-      "Cache-Control": "private, no-store, no-transform",
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${safeFileName(download.fileName)}"`,
+      "Cache-Control": "private, no-store",
     },
   });
 }

@@ -89,7 +89,7 @@ export async function getFinalizedResultPdfData(
         stampedAt: termResult.stampedAt,
         formMasterName: formMaster?.user?.name ?? null,
         formMasterId: formMaster?.id ?? null,
-        nextTermDate: term.nextTermDate,
+        nextTermDate: term.nextTermDate ? new Date(term.nextTermDate) : null,
         photo: student.photo,
         formMasterSignature: termResult.signatureData,
         subjects: student.scores.map((score) => {

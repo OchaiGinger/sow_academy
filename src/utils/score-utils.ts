@@ -23,10 +23,11 @@ export const GRADE_BANDS = [
   { grade: "B", min: 80, max: 89, remark: "Very Good" },
   { grade: "C", min: 70, max: 79, remark: "Good" },
   { grade: "D", min: 60, max: 69, remark: "Satisfactory" },
-  { grade: "F", min: 0, max: 59, remark: "Fail" },
+  { grade: "E", min: 50, max: 59, remark: "Pass" },
+  { grade: "F", min: 0, max: 49, remark: "Fail" },
 ] as const;
 
-export type Grade = (typeof GRADE_BANDS)[number]["grade"];
+export type Grade = "A" | "B" | "C" | "D" | "E" | "F";
 
 export function gradeBandFor(total: number) {
   return GRADE_BANDS.find((band) => total >= band.min) ?? GRADE_BANDS.at(-1)!;

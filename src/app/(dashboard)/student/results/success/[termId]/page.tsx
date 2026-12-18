@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { headers, cookies } from "next/headers";
 import { db } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import { ResultConfetti } from "../../_components/result-confetti";
+import { ResultConfetti } from "../../../_components/result-confetti";
 import { verifyResultAccessToken } from "@/lib/result-access";
 
 export default async function ResultSuccessPage({

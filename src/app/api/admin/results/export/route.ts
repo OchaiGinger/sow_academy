@@ -73,7 +73,7 @@ export async function GET(request: Request) {
         for (const result of batch) {
           const fileName = `${safeFilePart(result.student.admissionNo)}_${safeFilePart(result.student.user.name)}_${result.studentId}.pdf`;
           const objectKey = studentResultPdfKey(termId, result.studentId);
-          const cached = await getResultPdf(objectKey);
+          const cached = await getResultPdf(objectKey, { forceStream: true });
 
           if (cached?.kind === "stream") {
             const entryReady = once(archive, "entry");

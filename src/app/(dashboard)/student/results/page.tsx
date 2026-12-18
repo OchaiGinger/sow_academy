@@ -22,6 +22,7 @@ const GRADE_COLORS: Record<Grade, string> = {
   B: "text-blue-400 bg-blue-950/60 border-blue-800",
   C: "text-sky-400 bg-sky-950/60 border-sky-800",
   D: "text-amber-400 bg-amber-950/60 border-amber-800",
+  E: "text-orange-400 bg-orange-950/60 border-orange-800",
   F: "text-red-400 bg-red-950/60 border-red-800",
 };
 

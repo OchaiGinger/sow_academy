@@ -10,10 +10,11 @@ import {
 import { gradeBandFor, type Grade, GRADE_BANDS, gradeDistribution } from "@/utils/score-utils";
 
 const GRADE_COLORS: Record<Grade, string> = {
-  A: "#0d9488",
+  A: "#059669",
   B: "#2563eb",
   C: "#d97706",
   D: "#ea580c",
+  E: "#c2410c",
   F: "#dc2626",
 };
 

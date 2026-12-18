@@ -4,15 +4,12 @@ import type { ReportSchool, ReportStudent } from "./report-card-types";
 import { gradeBandFor, type Grade } from "@/utils/score-utils";
 
 const GRADE_COLORS: Record<Grade, string> = {
-  "A*": "text-emerald-700",
   A: "text-emerald-600",
   B: "text-blue-600",
   C: "text-amber-600",
   D: "text-orange-600",
   E: "text-orange-700",
   F: "text-red-600",
-  G: "text-red-700",
-  U: "text-red-900",
 };
 
 export const ReportHeader = ({
